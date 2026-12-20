@@ -101,6 +101,7 @@ internal static class StageModel
                 mesh=new Mesh();
                 AssetDatabase.CreateAsset(mesh,Folder+name+".asset");
             }
+            mesh.ClearBlendShapes();
             mesh.Clear();
             mesh.indexFormat=IndexFormat.UInt32;
             mesh.vertices=Vectors(0);
@@ -109,6 +110,31 @@ internal static class StageModel
             mesh.triangles=indices;
             mesh.bindposes=bind;
             mesh.boneWeights=weights;
+            if(data.bufferViews.Length>7)
+            {
+                Seek(7);
+                var rest=mesh.vertices;
+                var uv=new Vector4[count];
+                var blink=new Vector3[count];
+                var jaw=new Vector3[count];
+                for(int i=0;i<count;i++)
+                {
+                    float mat=reader.ReadSingle();
+                    var p=rest[i];
+                    uv[i]=new Vector4(p.x,p.y,p.z,mat);
+                    if(mat!=1 || p.y<1.50f || p.z>-.115f) continue;
+                    float dx=(Mathf.Abs(p.x)-.030f)/.021f;
+                    float dy=(p.y-1.6275f)/.011f;
+                    float lid=Mathf.Exp(-dx*dx*dx*dx-dy*dy);
+                    blink[i]=new Vector3(0,lid*(dy>0?-.009f:.004f),-.004f*lid);
+                    float open=Mathf.SmoothStep(0,1,Mathf.Clamp01((1.558f-p.y)*185));
+                    open*=Mathf.Clamp01((.053f-Mathf.Abs(p.x))*42);
+                    jaw[i]=new Vector3(0,-open*.009f,open*.002f);
+                }
+                mesh.SetUVs(0,uv);
+                mesh.AddBlendShapeFrame("Blink",100,blink,null,null);
+                mesh.AddBlendShapeFrame("Jaw",100,jaw,null,null);
+            }
             mesh.RecalculateBounds();
             EditorUtility.SetDirty(mesh);
             var material=AssetDatabase.LoadAssetAtPath<Material>(Folder+"Stage.mat");

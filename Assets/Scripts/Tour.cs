@@ -31,6 +31,7 @@ public partial class Tour : MonoBehaviour
     static readonly KeyCode[] Arrows={KeyCode.LeftArrow,KeyCode.DownArrow,KeyCode.UpArrow,KeyCode.RightArrow};
 
     AudioSource pad;
+    UnityEngine.Rendering.HighDefinition.Fog mist;
     float kick;
     int countIn;
     void Awake()
@@ -67,7 +68,7 @@ public partial class Tour : MonoBehaviour
         var indirect=volume.profile.Add<IndirectLightingController>();
         indirect.indirectDiffuseLightingMultiplier.Override(0);
         indirect.reflectionLightingMultiplier.Override(0);
-        var mist=volume.profile.Add<UnityEngine.Rendering.HighDefinition.Fog>();
+        mist=volume.profile.Add<UnityEngine.Rendering.HighDefinition.Fog>();
         mist.enabled.Override(true);
         mist.enableVolumetricFog.Override(true);
         mist.meanFreePath.Override(52);
@@ -147,6 +148,7 @@ public partial class Tour : MonoBehaviour
             if(i==6){club.ShowPortrait(true); portraitView=2;}
             yield return null;
             yield return new WaitForEndOfFrame();
+            for(int frame=0;frame<10;frame++) yield return new WaitForEndOfFrame();
             SavePortrait("madk1d-"+i);
         }
         Application.Quit();
@@ -183,6 +185,10 @@ public partial class Tour : MonoBehaviour
             eyes.fieldOfView=74;
         }
         if(next!=Mode.Concert && next!=Mode.Pause) eyes.fieldOfView=74;
+        mist.enabled.Override(next!=Mode.Portrait);
+        eyes.GetComponent<HDAdditionalCameraData>().antialiasing=next==Mode.Portrait?
+            HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing:
+            HDAdditionalCameraData.AntialiasingMode.FastApproximateAntialiasing;
         mode=next;
         bool locked=mode==Mode.Walk && !console;
         Cursor.lockState=locked?CursorLockMode.Locked:CursorLockMode.None;

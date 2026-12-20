@@ -7,3 +7,5 @@ Art/madk1d.glb uses a modified subset of the same CC0 base with the [young adult
 To regenerate the GLB with Python 3 and NumPy, download the two linked MakeHuman inputs as mesh.obj and male.target in the same directory and run `python Art/sculpt.py <directory>` from the repository root.
 
 Art/host.glb is an original masked stage host using the same CC0 inputs for the hands. Run `python Art/sculpt.py <directory> --host` to rebuild it. Both stage models use skeletal meshes and vertex colors. The crowd uses Head.obj and procedural meshes built by Audience.cs.
+
+LeftPalm.obj and RightPalm.obj are reduced hand sections derived from the same CC0 MakeHuman base mesh and morph. The stage model's _SURFACE attribute distinguishes skin, hair, metal, eyes and leather. No photograph is mapped onto either character.

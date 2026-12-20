@@ -18,6 +18,7 @@ v[delta[:,0].astype(int)]+=delta[:,1:]*.88
 def joint(name):return v[np.unique(parts['joint-'+name])].mean(0)
 
 rng=np.random.default_rng(216)
+surface=0; tags=[]
 V=[]; F=[]; C=[]; J=[]; W=[]
 bones={}
 def bone(name,parent,p):
@@ -45,6 +46,7 @@ def unit(vec):
 def add(points,faces,color,joint,blend=None):
     points=np.array(points)
     F.extend(np.array(faces,dtype=int)+len(V))
+    tags.extend([surface]*len(points))
     V.extend(points)
     C.extend(np.broadcast_to(rgb(color),(len(points),3)))
     j=np.zeros((len(points),4),np.uint16)
@@ -98,7 +100,7 @@ def bez(a,b,c,d,steps=10):
     t=np.linspace(0,1,steps)[:,None]
     return (1-t)**3*a+3*(1-t)**2*t*b+3*(1-t)*t*t*c+t**3*d
 
-skin='E4AF94';black='16151D';coal='25242A';silver='C1BDBC';white='F6EFE5'
+skin='D7A18B';black='16151D';coal='25242A';silver='C1BDBC';white='F6EFE5'
 def fabric(pts,columns,color,boneName,blend=None):
     rows=len(pts)//columns
     faces=grid(rows,columns,False)
@@ -159,6 +161,7 @@ if host:
         for i,point in enumerate(chain):
             ball(point,[.082,.098,.052],silver if i%2 else '959081','Chest',8)
 else:
+    surface=1
     # Keep the connected neck and unmodified edge loops around eyes and mouth.
     ff=f[(v[f,1].min(axis=1)>6.12)&(abs(v[f,0]).max(axis=1)<.869)]
     idx,tri=np.unique(ff,return_inverse=True)
@@ -170,37 +173,65 @@ else:
     a,b,c=tri.T
     tri=np.vstack([np.stack(t,1) for t in [(a,ab,ca),(ab,b,bc),(ca,bc,c),(ab,bc,ca)]])
     points=np.vstack((points,points[pairs].mean(1)))
+    # Smooth triangulation ridges, retaining the lid and lip borders.
+    edges=np.vstack((tri[:,[0,1]],tri[:,[1,2]],tri[:,[2,0]]))
+    degree=np.bincount(edges[:,0],minlength=len(points))
+    for _ in range(3):
+        avg=np.zeros_like(points)
+        np.add.at(avg,edges[:,0],points[edges[:,1]])
+        points+=.32*(avg/np.maximum(1,degree[:,None])-points)
     x,y,z=points.T
+    x*=1.012
+    y+=.046*np.exp(-((y-7.03)/.24)**2)
+    z-=.028*np.exp(-((y-7.32)/.22)**2)*np.clip(z,0,1)
     x*=1-.19*np.clip((6.95-y)*2,0,1)
     def spot(cx,cy,w,h):
         return np.exp(-((abs(x)-cx)/w)**2-((y-cy)/h)**2)*np.clip((z-.7)*2,0,1)
     x*=1+.105*spot(.43,7.33,.4,.32)+.038*spot(.52,7.82,.35,.32)
     z+=.055*spot(.42,7.83,.24,.25)-.043*spot(.0,7.74,.13,.14)+.053*spot(.15,7.41,.2,.13)
     y+=.044*spot(.24,7.38,.12,.08)-.035*spot(.36,8.19,.25,.088)
+    x*=1-.063*spot(.53,7.44,.36,.33)
+    y-=.013*spot(.19,7.38,.11,.08)
     colors=np.tile(rgb(skin),(len(points),1))
     def glaze(tint,alpha):
         colors[:]+= (rgb(tint)-colors)*np.clip(alpha,0,1)[:,None]
     glaze('955E55',.67*np.clip((7.14-y)*2,0,1))
-    glaze('C36658',.46*spot(.44,7.83,.26,.17)+.29*spot(0,7.73,.14,.12))
-    glaze('633A32',.73*spot(.321,8.115,.23,.105)+.25*spot(.295,8.01,.22,.11))
+    glaze('C36658',.26*spot(.44,7.83,.26,.17)+.29*spot(0,7.73,.14,.12))
+    glaze('633A32',.48*spot(.321,8.115,.23,.105)+.25*spot(.295,8.01,.22,.11))
     glaze('7E4136',.4*spot(.1,7.63,.15,.042))
     glaze('452426',.85*spot(.078,7.65,.042,.023))
-    glaze('AD5957',np.clip((.232-abs(x))*45,0,1)*np.exp(-((y-7.395)/.082)**4)*np.clip((z-1.42)*12,0,1))
-    glaze('53262A',spot(.04,7.395,.19,.014))
+    glaze('C07770',np.clip((.232-abs(x))*45,0,1)*np.exp(-((y-7.395)/.082)**4)*np.clip((z-1.42)*12,0,1))
+    glaze('774243',.69*spot(.04,7.395,.19,.014))
     glaze('FCBCAD',.63*spot(.054,7.342,.126,.024))
+    glaze('784C42',.38*spot(.37,8.225,.21,.062)+.27*spot(.57,7.63,.18,.2))
+    glaze('EECDBE',.27*spot(.24,7.91,.175,.057)+.28*spot(.025,7.9,.064,.175))
+    glaze('844942',.39*spot(.0,7.286,.177,.034))
+    glaze('5C3730',.38*spot(.18,7.396,.065,.016))
     colors+=rng.normal(0,.007,(len(points),1))
     add(points,tri,colors,'Head',('Neck',np.clip((7.32-y)/.58,0,1)*np.clip((1.28-z)*2,0,1)))
     for s in [-1,1]:
-        ex=s*.296
-        ball([ex,8.098,1.304],[.162,.154,.166],'E2CEC0','Head',32)
-        ball([ex,8.095,1.464],[.068,.068,.011],'514940','Head',24)
-        ball([ex,8.095,1.472],[.033,.033,.007],'18151C','Head')
-        ball([ex+.015,8.116,1.478],[.01,.01,.004],'FFFFFF','Head')
-        for i in range(28):
-            t=i/28;px=.112+t*.412
-            py=8.278+.062*sin(t*3)-.014*t+rng.normal(0,.011)
+        surface=4
+        ex=s*.30
+        ball([ex,8.098,1.307],[.162,.154,.166],'C8B2A6','Head',32)
+        ball([ex,8.095,1.467],[.068,.068,.011],'394346','Head',24)
+        ball([ex,8.095,1.476],[.033,.033,.007],'18151C','Head')
+        ball([ex+.015,8.116,1.484],[.01,.01,.004],'FFFFFF','Head')
+        for i in range(32):
+            a=i*pi/16
+            tip=np.array([cos(a),sin(a),0])
+            p=np.array([ex,8.095,1.479])
+            tube([p+tip*.034,p+tip*.061],[.002,.001],'806553' if i%3 else '99A7A2','Head',4)
+        surface=2
+        for i in range(48):
+            t=i/48;px=.112+t*.412
+            py=8.241+.059*sin(t*3)-.014*t+rng.normal(0,.011)
             pz=1.596-.236*t**2
-            tube([[px*s,py,pz],[(px+.066)*s,py+.036-t*.063,pz-.062*t]],[.015,.002],'64483D','Head',5)
+            tube([[px*s,py,pz],[(px+.066)*s,py+.036-t*.063,pz-.062*t]],[.009,.001],'564038','Head',5)
+        for i in range(14):
+            t=i/13
+            p0=[s*(.164+.27*t),8.097+.044*sin(t*pi),1.454-.044*(t-.4)**2]
+            tube([p0,np.array(p0)+[s*.009,.011,.014]],[.004,.0005],'49372C','Head',4)
+    surface=3
     # Separate steel septum ring and beads
     arc=[[.057*cos(t),7.612+.059*sin(t),1.66-.03*sin(t)] for t in np.linspace(2.17,7.24,32)]
     tube(arc,.009,silver,'Head')
@@ -209,15 +240,16 @@ else:
         ball(p,[.013]*3,'E9E4DF','Head')
 
 
+    surface=2
     # Asymmetrical layered hair. Locks run from the crown to the temple or nape.
     loft([(7.2,0,-.17,.54,.32),(7.81,0,.03,.795,.554),(8.44,0,.47,.839,.971),
           (8.76,0,.535,.746,.905),(9.05,0,.5,.516,.65),(9.252,0,.48,.12,.19)],'AD906F','Head',40,.022)
-    for i in range(720):
+    for i in range(1710):
         az=i*2.39996;sn=sin(az);cs=cos(az)
         front=cs>.61
         fringe=.5+.3*sin(az*8)
-        end=(8.16+.25*fringe if front else 7.15+.39*cs+.187*sin(az*5))+rng.normal(0,.085)
-        extra=rng.uniform(-.03,.095)
+        end=(8.08+.27*fringe if front else 7.15+.39*cs+.187*sin(az*5))+rng.normal(0,.124)
+        extra=rng.uniform(-.03,.095)+.045*sin(az*5)
         out=np.array([sn,0,cs])
         side=np.array([cs,0,-sn])
         root=np.array([-.1,9.223+extra,.48])+out*rng.uniform(.015,.23)
@@ -245,9 +277,18 @@ else:
             curve[-3:]+=out*np.array([.005,.014,.068])[:,None]
         else:
             curve+=np.linspace(0,1,12)[:,None]*[.113*sin(az*4+.91),0,.017]
-        w=rng.uniform(.034,.073) if i<315 else rng.uniform(.008,.025)
-        shade=rng.choice(['C7AA88','DEC8A8','F2E0C1','F5E7D1','E9D1AF','C3A78B'])
-        tube(curve,w*np.array([.19,.67,.91,1,1,.97,.94,.89,.83,.62,.34,.018]),shade,'Head',6,.74)
+        u=np.linspace(0,1,12)
+        curve+=side*np.sin(u[:,None]*7+az*9)*u[:,None]*rng.uniform(.016,.09)
+        curve+=out*u[:,None]**3*rng.uniform(-.041,.103)
+        if front:
+            curve[:,0]+=.09*np.sin(az*6+.5)*u**2
+            curve[:,2]-=.067*u**4
+        w=rng.uniform(.021,.048) if i<490 else rng.uniform(.005,.013)
+        shade=rng.choice(['B39F88','CABCA7','D5C9B6','E2D9CA','CEBDA4','A99784'])
+        k0=len(C)
+        tube(curve,w*np.array([.19,.67,.91,1,1,.97,.94,.89,.83,.62,.34,.018]),shade,'Head',5,.5)
+        C[k0:]=np.asarray(C[k0:])*np.repeat(.71+.31*np.sin(u*2.35),5)[:,None]
+    surface=3
     # Oversized acetate frames, smoky amber lenses.
     for s in [-1,1]:
         def rim(t,r):
@@ -269,17 +310,25 @@ else:
            (4.38,1.955,1.28),(5.16,2.12,1.26),(5.66,2.165,1.065),
            (6.08,1.8,1.04),(6.46,.805,.78)]
     hipBlend=('Hips',lambda pts:(2.72-pts[:,1])/1.86)
+    surface=0
     loft([(y,0,.15,w,d) for y,w,d in torso],white,'Chest',48,.024,hipBlend)
     panel=[]
-    for i,(y,w,d) in enumerate(torso[2:]):
+    surface=5
+    pattern=np.asarray(torso[2:])
+    for i,y in enumerate(np.linspace(pattern[0,0],pattern[-1,0],64)):
+        w,d=[np.interp(y,pattern[:,0],pattern[:,k]) for k in (1,2)]
         for t in np.linspace(.44,2*pi-.44,58):
-            q=sin(t*12+i*.8)*.031+sin(t*21-i*.4)*.014
-            panel.append([(w+.198+q)*sin(t),y+.043*cos(4*t+i*.72),.148+(d+.23+q)*cos(t)])
+            q=.036*sin(11*t+y*.97)+.021*sin(22*t-y*1.6)+.047*sin(12*y+5*cos(3*t))*np.exp(-((y-1.6)/1.18)**2)
+            panel.append([(w+.198+q)*sin(t),y+.043*cos(4*t+i*.072),.148+(d+.23+q)*cos(t)])
     fabric(panel,58,coal,'Chest',hipBlend)
     for s in [-1,1]:
         edge=np.array(panel[::58])*[s,1,1]
         tube(edge,.037,black,'Chest',8,blend=hipBlend)
-        for k in (0,2,4,6,8,9):
+        tube(edge+[s*.085,0,-.021],.012,'605754','Chest',6,blend=hipBlend)
+        for k in range(2,61,2):
+            p=edge[k]
+            tube([p+[0,0,.026],p+[s*.049,0,.026]],.011,'8B8180','Chest',5)
+        for k in (3,15,27,39,51,59):
             xyz=edge[k]+[s*.17,0,-.054]
             ball(xyz,[.063,.063,.029],silver,'Chest',12)
             ball(xyz+[0,0,.024],[.032,.032,.016],black,'Chest',10)
@@ -288,7 +337,12 @@ else:
         tube([[s*.73,5.96,1.135],[s*.661,5.56,1.46],[s*.615,5.06,1.63]],.017,'C5C3C0','Chest')
         tube([[s*1.65,2.25,1.08],[s*1.235,1.55,1.32]],.046,black,'Chest')
     loft([(5.78,0,.2,.915,.92),(6.36,0,.195,.869,.814),(6.58,0,.18,.777,.786)],white,'Chest')
-    pink='CB536B'
+    for s in [-1,1]:
+        flap=[(s*.83,6.42,.84),(s*.14,5.64,1.66),(s*.72,5.12,1.66),(s*1.03,5.71,1.39)]
+        add(flap,np.array([[0,1,2],[0,2,3]])[:,::s],white,'Chest')
+        tube(flap[1:],.012,'C1B5A9','Chest',6)
+    surface=0
+    pink='B85366'
     loft([(5.08,0,1.534,.149,.12),(5.42,0,1.51,.318,.156),(5.54,0,1.478,.28,.133)],pink,'Chest')
 
 for s in [-1,1]:
@@ -330,13 +384,21 @@ for s,name in [(-1,'Left'),(1,'Right')]:
     path=[a+(b-a)*t for t in [-.151,-.122,-.077,.025,.13,.33,.62,.75,.81,.876]]
     path+=[b+(c-b)*t for t in [.086,.161,.21,.33,.5,.72,.76,.812,.874,.94,.966]]
     radii=[.105,.453,.627,.767,.792,.771,.69,.66,.719,.661,.673,.615,.69,.617,.592,.552,.591,.543,.574,.546,.548]
-    tube(path,radii,coal,upper,28,1.035,blend)
+    surface=5
+    q=np.arange(len(path))
+    curve=np.array([np.interp(np.linspace(0,q[-1],63),q,v) for v in np.asarray(path).T]).T
+    t=np.linspace(0,1,len(curve))
+    rr=np.interp(t*q[-1],q,radii)+.054*np.sin(t*112)*np.exp(-((t-.58)/.19)**2)+.019*np.sin(t*48)
+    tube(curve,rr,coal,upper,32,1.035,blend)
+    tube(curve+np.column_stack((s*rr,np.zeros(len(rr)),np.zeros(len(rr)))),.018,'504B49',upper,6,1,blend)
+    surface=0
     if host:
         tube(path[3:7],np.array(radii[3:7])+.033,crimson,upper,28,1.035,blend)
         tube(path[13:15],np.array(radii[13:15])+.022,'D1CFBE',upper,28,1.034,blend)
     tube([c+.18*(b-c),c+.04*(b-c)],.569,black,lower,28)
     tube([c+.16*(b-c),c+.152*(b-c)],.579,'4C4548',lower,24)
     tube([c+.09*(b-c),c+.015*(b-c)],.467,white,lower,24)
+    surface=1
     tube([c+.096*(b-c),c,c-.105*(b-c)],[.36,.325,.302],skin,hand,20)
     if s<0:
         # Keep the original connected fingers, rotate into a relaxed stage pose.
@@ -348,6 +410,17 @@ for s,name in [(-1,'Left'),(1,'Right')]:
         local=(v[vi]-src)
         right=unit(np.cross(axis,[1,0,0]))
         basis=np.array([right,np.cross(axis,right),axis])
+        if not host:
+            # Hands in centimetres converted to metres, fingertips along local Y.
+            across=unit(joint('l-finger-2-1')-joint('l-finger-5-1'))
+            normal=unit(np.cross(across,axis))
+            handpoints=local@np.array([np.cross(axis,normal),axis,normal]).T*.092
+            directory=Path(__file__).resolve().parents[1]/'Assets/Resources/People'
+            for sign,label in [(-1,'LeftPalm'),(1,'RightPalm')]:
+                with (directory/(label+'.obj')).open('w',newline='\n') as file:
+                    file.write('# MakeHuman hm08 derivative, CC0. See CREDITS.md\n')
+                    for p0 in handpoints: file.write('v %.6f %.6f %.6f\n'%tuple(p0*[sign,1,1]))
+                    for tri0 in ft.reshape(-1,3)[:,::sign]:file.write('f %d %d %d\n'%tuple(tri0+1))
         down=unit(np.array([.22,-.42,.88]))
         across=unit(np.cross(down,[0,1,0]))
         dest=np.array([across,np.cross(down,across),down])
@@ -367,6 +440,7 @@ micTip=np.array([.22,6.42,2.093]); micEnd=np.array([2.11,3.737,3.821])
 tube([micEnd,micTip],[.142,.198],black,'Mic',24)
 for t in [.03,.08,.834,.873]:
     tube([micEnd+t*(micTip-micEnd),micEnd+(t+.014)*(micTip-micEnd)],.202,silver,'Mic',24)
+surface=3
 ball(micTip,[.33,.33,.33],'46434A','Mic',24)
 for i in range(-4,5):
     r=.333*cos(.22*i)
@@ -410,6 +484,9 @@ for key,(i,parent,p) in bones.items():
     bind.append(mat)
 doc['nodes'].append({'name':'madk1d','mesh':0,'skin':0})
 doc['skins']=[{'joints':list(range(len(bones))),'skeleton':0,'inverseBindMatrices':acc(bind,'MAT4')}]
+if not host:
+    attrs['_SURFACE']=acc(tags,'SCALAR')
+    doc['bufferViews'][-1]['target']=34962
 doc['buffers']=[{'byteLength':len(blob)}]
 js=json.dumps(doc,separators=(',',':'),allow_nan=False).encode()
 js+=b' '*(-len(js)%4)
