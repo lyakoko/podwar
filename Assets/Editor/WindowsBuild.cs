@@ -39,4 +39,3 @@ public static class WindowsBuild
         if (report.summary.result != BuildResult.Succeeded) throw new Exception("Build failed");
     }
 }
-
