@@ -8,7 +8,9 @@ using UnityEngine.Networking;
 public partial class Tour : MonoBehaviour
 {
     public Shader lit, flat, beam;
-    enum Mode { Menu, Select, Walk, Talk, Loading, Concert, Pause, Result, Options }
+    enum Mode { Menu, Select, Walk, Talk, Loading, Concert, Pause, Result, Options, Portrait }
+    bool closeUp=true;
+    bool reviewing;
     Mode mode, beforePause;
     Camera eyes;
     AudioSource music;
@@ -51,6 +53,38 @@ public partial class Tour : MonoBehaviour
         RenderSettings.fogDensity=.026f;
         ChangeVenue(0);
         MainMenu();
+        reviewing=Array.IndexOf(Environment.GetCommandLineArgs(),"-portraitReview")>=0;
+        if(reviewing) StartCoroutine(Review());
+    }
+
+    void OpenPortrait()
+    {
+        ChangeVenue(11);
+        club.ShowPortrait(true);
+        SetMode(Mode.Portrait);
+    }
+
+    IEnumerator Review()
+    {
+        OpenPortrait();
+        for(int i=0;i<3;i++)
+        {
+            if(i==1) club.ToggleShades();
+            if(i==2){club.ToggleShades(); club.Rotate(-18); closeUp=false;}
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            SavePortrait("madk1d-"+i);
+        }
+        Application.Quit();
+    }
+
+    void SavePortrait(string name)
+    {
+        int side=Mathf.Min(Screen.width,Screen.height);
+        var image=new Texture2D(side,side,TextureFormat.RGB24,false);
+        image.ReadPixels(new Rect((Screen.width-side)/2,(Screen.height-side)/2,side,side),0,0);
+        File.WriteAllBytes(Path.Combine(Application.persistentDataPath,name+".png"),image.EncodeToPNG());
+        Destroy(image);
     }
 
     void ChangeVenue(int index)
@@ -68,6 +102,11 @@ public partial class Tour : MonoBehaviour
 
     void SetMode(Mode next)
     {
+        if(mode==Mode.Portrait && next!=Mode.Portrait)
+        {
+            club.ShowPortrait(false);
+            eyes.fieldOfView=74;
+        }
         mode=next;
         bool locked=mode==Mode.Walk && !console;
         Cursor.lockState=locked?CursorLockMode.Locked:CursorLockMode.None;
@@ -183,14 +222,22 @@ public partial class Tour : MonoBehaviour
         }
         if(Input.GetKeyDown(KeyCode.Escape))
         {
-            if(mode==Mode.Pause) Resume();
+            if(mode==Mode.Portrait) SetMode(Mode.Select);
+            else if(mode==Mode.Pause) Resume();
             else if(mode==Mode.Walk || mode==Mode.Concert) Pause();
             else if(mode==Mode.Talk) SetMode(Mode.Walk);
             else if(mode!=Mode.Menu) MainMenu();
             else Application.Quit();
             return;
         }
-        if(mode==Mode.Walk) Walk();
+        if(mode==Mode.Portrait)
+        {
+            eyes.fieldOfView=36;
+            eyes.transform.SetPositionAndRotation(new Vector3(0,closeUp?2.765f:2.32f,
+                club.stage-(closeUp?.58f:2.04f)),Quaternion.identity);
+            if(Input.GetMouseButton(0)) club.Rotate(Input.GetAxisRaw("Mouse X")*3);
+        }
+        else if(mode==Mode.Walk) Walk();
         else if(mode==Mode.Concert) Play();
         else if(mode==Mode.Menu || mode==Mode.Select || mode==Mode.Options)
         {

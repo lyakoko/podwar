@@ -104,6 +104,20 @@ public partial class Tour
                 }
             }
             if(Button(middle-530,590,210,"Назад")) MainMenu();
+            if(mode==Mode.Select && Button(middle+192,590,328,"Рассмотреть madk1d",true))
+            {
+                OpenPortrait();
+            }
+        }
+        else if(mode==Mode.Portrait)
+        {
+            if(reviewing) return;
+            Fill(28,26,316,132,Ink);
+            Label(48,39,280,52,"madk1d",36,Lime);
+            Label(48,94,280,48,"Зажми левую кнопку мыши\nи тяни для поворота",16,Silver);
+            if(Button(48,488,248,club.Shades?"Снять очки":"Надеть очки")) club.ToggleShades();
+            if(Button(48,548,248,closeUp?"Показать одежду":"Крупный план")) closeUp=!closeUp;
+            if(Button(48,608,248,"К списку песен",true)) SetMode(Mode.Select);
         }
         else if(mode==Mode.Walk)
         {

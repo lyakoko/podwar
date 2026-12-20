@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-public sealed class Club
+public sealed partial class Club
 {
     readonly Transform root;
     readonly Dictionary<Material,List<CombineInstance>> batches = new Dictionary<Material,List<CombineInstance>>();
@@ -16,8 +16,7 @@ public sealed class Club
     readonly Transform[] meters=new Transform[33];
     readonly float[] spectrum=new float[256];
     float energy;
-    readonly Transform performer;
-    readonly Transform arm;
+
     public readonly float width, stage;
     public const float Gate=-11;
 
@@ -250,31 +249,7 @@ public sealed class Club
         Lamp(4,4,stage-3,new Color(1,.035f,.11f),45,17);
         pulse=Lamp(-3,4,stage-2,new Color(.1f,.26f,1),55,18);
         Merge(root);
-        // A fictional masked host, separate from the music credits.
-        performer=Group("Host");
-        performer.position=new Vector3(0,1.1f,stage+.32f);
-        var jacket=Paint(lit,"BB2537");
-        for(int side=-1;side<=1;side+=2)
-        {
-            Part(black,new Vector3(.16f*side,.48f,0),new Vector3(.24f,.46f,.25f),cylinder,Quaternion.Euler(0,0,side*7));
-            Box(steel,.21f*side,.075f,-.05f,.24f,.15f,.38f);
-        }
-        Part(jacket,new Vector3(0,1.21f,0),new Vector3(.62f,.35f,.4f),cylinder,Quaternion.identity);
-        Part(jacket,new Vector3(0,1.52f,0),new Vector3(.68f,.29f,.42f),sphere,Quaternion.identity);
-        Part(black,new Vector3(0,1.01f,0),new Vector3(.63f,.05f,.41f),cylinder,Quaternion.identity);
-        Box(steel,0,1.26f,-.21f,.018f,.58f,.02f);
-        Part(black,new Vector3(0,1.79f,0),new Vector3(.37f,.46f,.39f),sphere,Quaternion.identity);
-        Box(sign,0,1.82f,-.19f,.26f,.035f,.023f);
-        Part(jacket,new Vector3(-.32f,1.41f,-.16f),new Vector3(.21f,.31f,.22f),cylinder,Quaternion.Euler(68,0,0));
-        Part(black,new Vector3(-.12f,1.61f,-.35f),new Vector3(.07f,.22f,.07f),cylinder,Quaternion.Euler(0,0,-40));
-        Part(steel,new Vector3(0,1.74f,-.35f),Vector3.one*.12f,sphere,Quaternion.identity);
-        Merge(performer);
-        arm=Group("Wave");
-        arm.SetParent(performer,false);
-        arm.localPosition=new Vector3(.26f,1.49f,0);
-        Part(jacket,new Vector3(0,.32f,0),new Vector3(.2f,.37f,.2f),cylinder,Quaternion.identity);
-        Part(black,new Vector3(0,.74f,0),Vector3.one*.18f,sphere,Quaternion.identity);
-        Merge(arm);
+        CreateArtist(level==11);
         Crowd(level);
     }
 
@@ -295,6 +270,7 @@ public sealed class Club
 
     void Crowd(int level)
     {
+        var face=HeadMesh(false);
         var skin=Paint(lit,"C99075");
         var fabric=Paint(lit,"3B3547");
         var pale=Paint(lit,"BFB6AE");
@@ -319,15 +295,15 @@ public sealed class Club
                 var jeans=Random01()<.35f?denim:black;
                 var haircut=Random01()<.24f?hair:black;
                 Vector3 Point(float dx,float y,float dz=0) => new Vector3(x+dx,y*h,z+dz);
-                Part(coat,Point(0,1.13f),new Vector3(.49f,.31f*h,.32f),cylinder,Quaternion.identity);
+                Part(coat,Point(0,.82f),new Vector3(.93f+Random01()*.18f,h,1),torsoMesh,Quaternion.identity);
                 Part(coat,Point(0,1.39f),new Vector3(.55f,.26f*h,.33f),sphere,Quaternion.identity);
                 Part(skin,Point(0,1.49f),new Vector3(.145f,.12f*h,.145f),cylinder,Quaternion.identity);
-                Part(skin,Point(0,1.61f),new Vector3(.23f,.31f,.255f),sphere,Quaternion.identity);
-                Part(haircut,Point(0,1.68f,-.04f),new Vector3(.26f,.23f,.27f),sphere,Quaternion.identity);
+                Part(skin,Point(0,1.625f),new Vector3(1,h,1),face,Quaternion.Euler(-7,Random01()*55-27,0));
+                Part(haircut,Point(0,1.68f,-.025f),new Vector3(.198f,.178f,.203f),sphere,Quaternion.identity);
                 if(slot%3==0)
                 {
                     Part(coat,Point(0,1.42f,-.105f),new Vector3(.41f,.25f,.31f),sphere,Quaternion.identity);
-                    Part(coat,Point(0,1.72f),new Vector3(.28f,.06f,.3f),cylinder,Quaternion.identity);
+                    Part(coat,Point(0,1.72f),new Vector3(.227f,.047f,.23f),cylinder,Quaternion.identity);
                     Box(coat,x,1.69f*h,z+.14f,.22f,.03f,.23f);
                 }
                 else if(slot%4==0)
@@ -364,9 +340,7 @@ public sealed class Club
             var scale=meters[i].localScale;
             meters[i].localScale=new Vector3(width*.034f,Mathf.Lerp(scale.y,.12f+value*1.85f,Time.deltaTime*18),1);
         }
-        float bounce=Mathf.Sin(beat*Mathf.PI*2);
-        performer.localPosition=new Vector3(.8f*Mathf.Sin(beat*.41f),1.1f+Mathf.Max(0,bounce)*.09f,stage+.32f);
-        arm.localRotation=Quaternion.Euler(-22,0,-45+bounce*24);
+        AnimateArtist(beat,hype);
         for(int i=0;i<fans.Count;i++)
             fans[i].localPosition=Vector3.up*(.035f+hype*.15f)*Mathf.Max(0,Mathf.Sin((beat+i*.075f)*Mathf.PI*2));
         for(int i=0;i<shafts.Count;i++)
