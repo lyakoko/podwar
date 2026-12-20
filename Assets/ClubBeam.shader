@@ -1,0 +1,31 @@
+Shader "Podwar/LightShaft"
+{
+    Properties { _Color ("Color", Color) = (1,1,1,1) }
+    SubShader
+    {
+        Tags { "Queue"="Transparent" "RenderType"="Transparent" }
+        Pass
+        {
+            ZWrite Off Cull Off Blend SrcAlpha One
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            float4 _Color;
+            struct Varyings { float4 position : SV_POSITION; float2 uv : TEXCOORD0; };
+            Varyings vert(float4 vertex:POSITION, float2 uv:TEXCOORD0)
+            {
+                Varyings o;
+                o.position=TransformObjectToHClip(vertex.xyz);
+                o.uv=uv;
+                return o;
+            }
+            half4 frag(Varyings i):SV_Target
+            {
+                float fade = saturate(1-abs(i.uv.x*2-1));
+                return half4(_Color.rgb, fade*fade*pow(1-i.uv.y,2)*.34);
+            }
+            ENDHLSL
+        }
+    }
+}

@@ -1,0 +1,16 @@
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild*/
+/[Ll]ogs/
+/UserSettings/
+.vs/
+*.csproj
+*.sln
+*.mp3
+*.wav
+*.ogg
+*.ulf
+*.pdb
+*.user
+.vscode/

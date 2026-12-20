@@ -1,0 +1,281 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using UnityEngine.Networking;
+
+public partial class Tour : MonoBehaviour
+{
+    public Shader lit, flat, beam;
+    enum Mode { Menu, Select, Walk, Talk, Loading, Concert, Pause, Result, Options }
+    Mode mode, beforePause;
+    Camera eyes;
+    AudioSource music;
+    Club club;
+    List<Note> notes;
+    int level, unlocked, combo, bestCombo, hits, judged, offset;
+    float yaw, pitch, points, feedbackUntil, beat;
+    bool free, accepted, autoPlay, god, usedCheat, passed, local, console;
+    string track="", feedback="", command="", log="";
+    double start, pausedAt;
+    Show Current => Show.All[level];
+    float Accuracy => points/Mathf.Max(1,notes.Count);
+    float Goal => .5f+level*.025f;
+    float Elapsed => (float)(AudioSettings.dspTime-start);
+    static readonly KeyCode[] Keys={KeyCode.D,KeyCode.F,KeyCode.J,KeyCode.K};
+    static readonly KeyCode[] Arrows={KeyCode.LeftArrow,KeyCode.DownArrow,KeyCode.UpArrow,KeyCode.RightArrow};
+
+    void Awake()
+    {
+        QualitySettings.vSyncCount=0;
+        Application.targetFrameRate=90;
+        unlocked=Mathf.Clamp(PlayerPrefs.GetInt("career"),0,Show.All.Length);
+        offset=PlayerPrefs.GetInt("offset");
+        local=PlayerPrefs.GetInt("local")==1;
+        AudioListener.volume=PlayerPrefs.GetFloat("volume",.72f);
+        eyes=new GameObject("Eyes").AddComponent<Camera>();
+        eyes.gameObject.AddComponent<AudioListener>();
+        eyes.nearClipPlane=.04f;
+        eyes.farClipPlane=85;
+        eyes.fieldOfView=74;
+        eyes.clearFlags=CameraClearFlags.SolidColor;
+        eyes.backgroundColor=new Color(.014f,.018f,.06f);
+        music=gameObject.AddComponent<AudioSource>();
+        RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight=new Color(.43f,.42f,.54f);
+        RenderSettings.fog=true;
+        RenderSettings.fogColor=new Color(.045f,.035f,.09f);
+        RenderSettings.fogMode=FogMode.ExponentialSquared;
+        RenderSettings.fogDensity=.026f;
+        ChangeVenue(0);
+        MainMenu();
+    }
+
+    void ChangeVenue(int index)
+    {
+        if(club!=null && index==level) return;
+        club?.Dispose();
+        level=index;
+        club=new Club(this,index);
+    }
+
+    void SetMode(Mode next)
+    {
+        mode=next;
+        bool locked=mode==Mode.Walk && !console;
+        Cursor.lockState=locked?CursorLockMode.Locked:CursorLockMode.None;
+        Cursor.visible=!locked;
+    }
+
+    void MainMenu()
+    {
+        EndAudio();
+        autoPlay=god=usedCheat=false;
+        SetMode(Mode.Menu);
+    }
+
+    void Enter(int index,bool practice,bool instant)
+    {
+        EndAudio();
+        ChangeVenue(index);
+        free=practice;
+        usedCheat=autoPlay || god;
+        accepted=instant;
+        yaw=pitch=0;
+        eyes.transform.SetPositionAndRotation(new Vector3(0,1.68f,instant?club.stage-6:-20),Quaternion.identity);
+        SetMode(Mode.Walk);
+        if(instant) StartCoroutine(Prepare());
+    }
+
+    void EndAudio()
+    {
+        StopAllCoroutines();
+        music.Stop();
+        if(music.clip) Destroy(music.clip);
+        music.clip=null;
+    }
+
+    IEnumerator Prepare()
+    {
+        SetMode(Mode.Loading);
+        yield return null;
+        string path=null;
+        try { path=Current.FindTrack(level,local); }
+        catch(Exception ex){ Debug.LogWarning(ex.Message); }
+        AudioClip clip=null;
+        if(path!=null)
+        {
+            var ext=Path.GetExtension(path).ToLowerInvariant();
+            var type=ext==".mp3"?AudioType.MPEG:ext==".ogg"?AudioType.OGGVORBIS:AudioType.WAV;
+            using(var request=UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri,type))
+            {
+                yield return request.SendWebRequest();
+                if(request.result==UnityWebRequest.Result.Success)
+                {
+                    clip=DownloadHandlerAudioClip.GetContent(request);
+                    if(clip)
+                    {
+                        try { notes=Beatmap.Create(clip,level,false); }
+                        catch(Exception ex){ Debug.LogWarning(ex.Message); Destroy(clip); clip=null; }
+                    }
+                }
+            }
+        }
+        if(!clip)
+        {
+            clip=Beatmap.Instrumental(level);
+            notes=Beatmap.Create(clip,level,true);
+            track="Тренировочный бит  /  "+Current.bpm+" BPM";
+        }
+        else track=Path.GetFileNameWithoutExtension(path);
+        music.clip=clip;
+        combo=hits=bestCombo=judged=0;
+        points=feedbackUntil=0;
+        eyes.transform.SetPositionAndRotation(new Vector3(0,1.68f,club.stage-6),Quaternion.Euler(-9,0,0));
+        start=AudioSettings.dspTime+2.5;
+        music.PlayScheduled(start);
+        SetMode(Mode.Concert);
+    }
+
+    void Pause()
+    {
+        beforePause=mode;
+        if(mode==Mode.Concert)
+        {
+            pausedAt=AudioSettings.dspTime;
+            if(pausedAt<start) music.Stop();
+            else music.Pause();
+        }
+        SetMode(Mode.Pause);
+    }
+
+    void Resume()
+    {
+        if(beforePause==Mode.Concert)
+        {
+            start+=AudioSettings.dspTime-pausedAt;
+            if(start>AudioSettings.dspTime) music.PlayScheduled(start);
+            else music.UnPause();
+        }
+        SetMode(beforePause);
+    }
+
+    void Update()
+    {
+        if(Input.GetKeyDown(KeyCode.BackQuote) || Input.GetKeyDown(KeyCode.F1))
+        {
+            console=!console;
+            if(console && (mode==Mode.Walk || mode==Mode.Concert)) Pause();
+            SetMode(mode);
+            return;
+        }
+        if(console) return;
+        if(Input.GetKeyDown(KeyCode.Escape))
+        {
+            if(mode==Mode.Pause) Resume();
+            else if(mode==Mode.Walk || mode==Mode.Concert) Pause();
+            else if(mode==Mode.Talk) SetMode(Mode.Walk);
+            else if(mode!=Mode.Menu) MainMenu();
+            else Application.Quit();
+            return;
+        }
+        if(mode==Mode.Walk) Walk();
+        else if(mode==Mode.Concert) Play();
+        else if(mode==Mode.Menu || mode==Mode.Select || mode==Mode.Options)
+        {
+            float x=-3+Mathf.Sin(Time.time*.28f)*1.6f;
+            eyes.transform.position=new Vector3(x,2.42f,club.stage-10);
+            eyes.transform.LookAt(new Vector3(-3.75f,3.55f,club.stage+2));
+        }
+        if(mode!=Mode.Pause)
+        {
+            beat=mode==Mode.Concert?Elapsed*Current.bpm/60:Time.time*1.6f;
+            club.Animate(beat,mode==Mode.Concert?Mathf.Clamp01(combo/18f):.1f);
+        }
+    }
+
+    bool AtGate => Mathf.Abs(eyes.transform.position.x)<2.1f && eyes.transform.position.z>Club.Gate-3;
+    bool AtStage => eyes.transform.position.z>club.stage-7;
+    void Walk()
+    {
+        yaw+=Input.GetAxisRaw("Mouse X")*2;
+        pitch=Mathf.Clamp(pitch-Input.GetAxisRaw("Mouse Y")*2,-78,78);
+        eyes.transform.rotation=Quaternion.Euler(pitch,yaw,0);
+        Vector3 input=new Vector3(Input.GetAxisRaw("Horizontal"),0,Input.GetAxisRaw("Vertical"));
+        var old=eyes.transform.position;
+        var pos=old+Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(input,1)*
+            (Input.GetKey(KeyCode.LeftShift)?6:3.6f)*Time.deltaTime;
+        pos.x=Mathf.Clamp(pos.x,1-club.width,club.width-1);
+        pos.z=Mathf.Clamp(pos.z,-22,club.stage-1);
+        if(!accepted) pos.z=Mathf.Min(pos.z,Club.Gate-1);
+        if(Mathf.Abs(pos.z-Club.Gate)<.9f && Mathf.Abs(pos.x)>1.55f)
+        {
+            if(Mathf.Abs(old.z-Club.Gate)<.9f) pos.x=old.x;
+            else pos.z=old.z;
+        }
+        if(Mathf.Abs(pos.z+16)<.4f && Mathf.Abs(pos.x)>2.35f) pos=old;
+        eyes.transform.position=pos;
+        if(!Input.GetKeyDown(KeyCode.E)) return;
+        if(!accepted && AtGate) SetMode(Mode.Talk);
+        else if(accepted && AtStage) StartCoroutine(Prepare());
+    }
+
+    void Play()
+    {
+        float t=Elapsed-offset*.001f;
+        for(int i=0;i<notes.Count;i++)
+        {
+            var note=notes[i];
+            if(note.time>t) break;
+            if(note.judged) continue;
+            if(autoPlay) Judge(note,0);
+            else if(t-note.time>.16f) Judge(note,1);
+        }
+        for(int lane=0;lane<4;lane++)
+        {
+            if(!Input.GetKeyDown(Keys[lane]) && !Input.GetKeyDown(Arrows[lane])) continue;
+            Note target=null;
+            float closest=.161f;
+            foreach(var note in notes)
+            {
+                if(note.time>t+.16f) break;
+                float delta=Mathf.Abs(t-note.time);
+                if(!note.judged && note.lane==lane && delta<closest)
+                {
+                    target=note;
+                    closest=delta;
+                }
+            }
+            if(target!=null) Judge(target,closest);
+            else if(!autoPlay && t>0) combo=0;
+        }
+        if(Elapsed>music.clip.length+.5f) Finish(false);
+    }
+
+    void Judge(Note note,float delta)
+    {
+        note.judged=true;
+        judged++;
+        float value=delta<=.04f?1:delta<=.08f?.85f:delta<=.12f?.65f:delta<=.16f?.35f:0;
+        points+=value;
+        if(value>0){ hits++; combo++; }
+        else combo=0;
+        bestCombo=Mathf.Max(combo,bestCombo);
+        feedback=value==1?"PERFECT":value>.8f?"GREAT":value>.5f?"GOOD":value>0?"BAD":"MISS";
+        feedbackUntil=Time.time+.32f;
+    }
+
+    void Finish(bool skip)
+    {
+        music.Stop();
+        passed=skip || god || Accuracy>=Goal;
+        if(!free && !usedCheat && !skip && passed)
+        {
+            unlocked=Mathf.Max(unlocked,level+1);
+            PlayerPrefs.SetInt("career",unlocked);
+            PlayerPrefs.Save();
+        }
+        SetMode(Mode.Result);
+    }
+}
