@@ -33,6 +33,7 @@ public partial class Tour : MonoBehaviour
         unlocked=Mathf.Clamp(PlayerPrefs.GetInt("career"),0,Show.All.Length);
         offset=PlayerPrefs.GetInt("offset");
         local=PlayerPrefs.GetInt("local")==1;
+        RefreshTracks();
         AudioListener.volume=PlayerPrefs.GetFloat("volume",.72f);
         eyes=new GameObject("Eyes").AddComponent<Camera>();
         eyes.gameObject.AddComponent<AudioListener>();
@@ -60,12 +61,17 @@ public partial class Tour : MonoBehaviour
         club=new Club(this,index);
     }
 
+    void RefreshTracks()
+    {
+        Show.Refresh(Path.Combine(Application.persistentDataPath,"playlist.tsv"),local);
+    }
+
     void SetMode(Mode next)
     {
         mode=next;
         bool locked=mode==Mode.Walk && !console;
         Cursor.lockState=locked?CursorLockMode.Locked:CursorLockMode.None;
-        Cursor.visible=!locked;
+        Cursor.visible=!locked && mode!=Mode.Concert;
     }
 
     void MainMenu()
@@ -100,9 +106,7 @@ public partial class Tour : MonoBehaviour
     {
         SetMode(Mode.Loading);
         yield return null;
-        string path=null;
-        try { path=Current.FindTrack(level,local); }
-        catch(Exception ex){ Debug.LogWarning(ex.Message); }
+        string path=Current.Selected;
         AudioClip clip=null;
         if(path!=null)
         {
@@ -126,13 +130,14 @@ public partial class Tour : MonoBehaviour
         {
             clip=Beatmap.Instrumental(level);
             notes=Beatmap.Create(clip,level,true);
-            track="Тренировочный бит  /  "+Current.bpm+" BPM";
+            track=(path==null?"Тренировочный бит":"Ошибка файла • тренировка")+"  /  "+Current.bpm+" BPM";
         }
-        else track=Path.GetFileNameWithoutExtension(path);
+        else track=Current.DisplayTitle;
+        Debug.Log("Concert "+(level+1)+" | "+(clip.name.StartsWith("ПОДШАР")?"training":"local")+" | "+notes.Count+" notes | "+clip.length+" s");
         music.clip=clip;
         combo=hits=bestCombo=judged=0;
         points=feedbackUntil=0;
-        eyes.transform.SetPositionAndRotation(new Vector3(0,1.68f,club.stage-6),Quaternion.Euler(-9,0,0));
+        eyes.transform.SetPositionAndRotation(new Vector3(0,1.78f,club.stage-6),Quaternion.Euler(-10,0,0));
         start=AudioSettings.dspTime+2.5;
         music.PlayScheduled(start);
         SetMode(Mode.Concert);
@@ -171,6 +176,11 @@ public partial class Tour : MonoBehaviour
             return;
         }
         if(console) return;
+        if(mode==Mode.Concert && Input.GetKeyDown(KeyCode.R))
+        {
+            Enter(level,free || usedCheat,true);
+            return;
+        }
         if(Input.GetKeyDown(KeyCode.Escape))
         {
             if(mode==Mode.Pause) Resume();
@@ -191,7 +201,7 @@ public partial class Tour : MonoBehaviour
         if(mode!=Mode.Pause)
         {
             beat=mode==Mode.Concert?Elapsed*Current.bpm/60:Time.time*1.6f;
-            club.Animate(beat,mode==Mode.Concert?Mathf.Clamp01(combo/18f):.1f);
+            club.Animate(beat,mode==Mode.Concert?Mathf.Clamp01(combo/18f):.1f,music);
         }
     }
 

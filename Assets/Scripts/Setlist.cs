@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Collections.Generic;
 
 public class Show
 {
@@ -30,7 +31,50 @@ public class Show
         new Show("madk1d", "МТС Live Холл", "так похуй", 146, "рехаб")
     };
 
-    public string FindTrack(int index, bool local)
+    public readonly List<string> tracks=new List<string>();
+    public int selection;
+    public string Selected => selection<tracks.Count ? tracks[selection] : null;
+    public string DisplayTitle
+    {
+        get
+        {
+            if(Selected==null) return "Тренировка";
+            string stem=Path.GetFileNameWithoutExtension(Selected);
+            int cut=stem.IndexOf(" - ",StringComparison.Ordinal);
+            return cut<0?stem:stem.Substring(cut+3);
+        }
+    }
+
+    public static void Refresh(string playlist,bool local)
+    {
+        foreach(var show in All)
+        {
+            show.tracks.Clear();
+            show.selection=0;
+        }
+        try
+        {
+            for(int i=0;i<All.Length;i++)
+            {
+                string path=All[i].FindTrack(i,local);
+                if(path!=null) All[i].tracks.Add(path);
+            }
+            if(!File.Exists(playlist)) return;
+            foreach(string line in File.ReadLines(playlist))
+            {
+                var parts=line.Split('\t');
+                if(parts.Length!=2 || !int.TryParse(parts[0],out int id) || id<1 || id>All.Length) continue;
+                string path=parts[1];
+                if(!Path.IsPathRooted(path) || path.StartsWith(@"\\") || !File.Exists(path)) continue;
+                var tracks=All[id-1].tracks;
+                if(!tracks.Contains(path,StringComparer.OrdinalIgnoreCase)) tracks.Add(path);
+            }
+        }
+        catch(IOException ex){UnityEngine.Debug.LogWarning(ex.Message);}
+        catch(UnauthorizedAccessException ex){UnityEngine.Debug.LogWarning(ex.Message);}
+    }
+
+    string FindTrack(int index, bool local)
     {
         var music = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Music");
         foreach (var ext in new[]{".mp3",".ogg",".wav"})
