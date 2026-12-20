@@ -116,7 +116,8 @@ public partial class Tour
             Label(48,39,280,52,"madk1d",36,Lime);
             Label(48,94,280,48,"Зажми левую кнопку мыши\nи тяни для поворота",16,Silver);
             if(Button(48,488,248,club.Shades?"Снять очки":"Надеть очки")) club.ToggleShades();
-            if(Button(48,548,248,closeUp?"Показать одежду":"Крупный план")) closeUp=!closeUp;
+            string nextView=portraitView==0?"Показать одежду":portraitView==1?"В полный рост":"Крупный план";
+            if(Button(48,548,248,nextView)) portraitView=(portraitView+1)%3;
             if(Button(48,608,248,"К списку песен",true)) SetMode(Mode.Select);
         }
         else if(mode==Mode.Walk)

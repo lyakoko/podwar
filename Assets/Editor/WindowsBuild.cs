@@ -26,6 +26,7 @@ public static class WindowsBuild
         PlayerSettings.productName = "ПОДШАР";
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+        StageModel.Import();
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
         var root = new GameObject("Podwar").AddComponent<Tour>();
         root.lit = Shader.Find("Universal Render Pipeline/Lit");

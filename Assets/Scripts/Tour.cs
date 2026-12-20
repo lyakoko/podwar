@@ -9,7 +9,7 @@ public partial class Tour : MonoBehaviour
 {
     public Shader lit, flat, beam;
     enum Mode { Menu, Select, Walk, Talk, Loading, Concert, Pause, Result, Options, Portrait }
-    bool closeUp=true;
+    int portraitView;
     bool reviewing;
     Mode mode, beforePause;
     Camera eyes;
@@ -67,10 +67,14 @@ public partial class Tour : MonoBehaviour
     IEnumerator Review()
     {
         OpenPortrait();
-        for(int i=0;i<3;i++)
+        for(int i=0;i<7;i++)
         {
             if(i==1) club.ToggleShades();
-            if(i==2){club.ToggleShades(); club.Rotate(-18); closeUp=false;}
+            if(i==2){club.ToggleShades(); club.Rotate(-18); portraitView=1;}
+            if(i==3){club.ToggleShades(); club.Rotate(98); portraitView=0;}
+            if(i==4){club.Rotate(-80); portraitView=1;}
+            if(i==5){club.ShowPortrait(false);}
+            if(i==6){club.ShowPortrait(true); portraitView=2;}
             yield return null;
             yield return new WaitForEndOfFrame();
             SavePortrait("madk1d-"+i);
@@ -233,8 +237,9 @@ public partial class Tour : MonoBehaviour
         if(mode==Mode.Portrait)
         {
             eyes.fieldOfView=36;
-            eyes.transform.SetPositionAndRotation(new Vector3(0,closeUp?2.765f:2.32f,
-                club.stage-(closeUp?.58f:2.04f)),Quaternion.identity);
+            float height=portraitView==0?2.71f:portraitView==1?2.28f:1.99f;
+            float distance=portraitView==0?.58f:portraitView==1?1.75f:2.85f;
+            eyes.transform.SetPositionAndRotation(new Vector3(0,height,club.stage-distance),Quaternion.identity);
             if(Input.GetMouseButton(0)) club.Rotate(Input.GetAxisRaw("Mouse X")*3);
         }
         else if(mode==Mode.Walk) Walk();
