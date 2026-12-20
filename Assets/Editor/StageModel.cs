@@ -17,7 +17,13 @@ internal static class StageModel
 
     internal static void Import()
     {
-        using var reader=new BinaryReader(File.OpenRead("Art/madk1d.glb"));
+        ImportCharacter("madk1d","Artist");
+        ImportCharacter("host","Host");
+    }
+
+    static void ImportCharacter(string source,string name)
+    {
+        using var reader=new BinaryReader(File.OpenRead("Art/"+source+".glb"));
         if(reader.ReadUInt32()!=0x46546C67 || reader.ReadInt32()!=2) throw new InvalidDataException();
         reader.ReadInt32();
         int len=reader.ReadInt32();
@@ -36,7 +42,7 @@ internal static class StageModel
                 result[i]=new Vector3(reader.ReadSingle(),reader.ReadSingle(),-reader.ReadSingle());
             return result;
         }
-        var rig=new GameObject("StageArtist");
+        var rig=new GameObject("Stage"+name);
         try
         {
             int numBones=data.skins[0].joints.Length;
@@ -89,11 +95,11 @@ internal static class StageModel
                 indices[i+2]=reader.ReadInt32();
                 indices[i+1]=reader.ReadInt32();
             }
-            var mesh=AssetDatabase.LoadAssetAtPath<Mesh>(Folder+"Artist.asset");
+            var mesh=AssetDatabase.LoadAssetAtPath<Mesh>(Folder+name+".asset");
             if(!mesh)
             {
                 mesh=new Mesh();
-                AssetDatabase.CreateAsset(mesh,Folder+"Artist.asset");
+                AssetDatabase.CreateAsset(mesh,Folder+name+".asset");
             }
             mesh.Clear();
             mesh.indexFormat=IndexFormat.UInt32;
@@ -117,7 +123,7 @@ internal static class StageModel
             renderer.rootBone=joints[0];
             renderer.localBounds=new Bounds(Vector3.up*.92f,Vector3.one*2.6f);
             renderer.sharedMaterial=material;
-            if(!PrefabUtility.SaveAsPrefabAsset(rig,Folder+"StageArtist.prefab")) throw new IOException("Cannot save rig");
+            if(!PrefabUtility.SaveAsPrefabAsset(rig,Folder+"Stage"+name+".prefab")) throw new IOException("Cannot save rig");
             AssetDatabase.SaveAssets();
         }
         finally { UnityEngine.Object.DestroyImmediate(rig); }

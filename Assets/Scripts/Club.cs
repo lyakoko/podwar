@@ -7,7 +7,7 @@ public sealed partial class Club
     readonly Transform root;
     readonly Dictionary<Material,List<CombineInstance>> batches = new Dictionary<Material,List<CombineInstance>>();
     readonly List<Object> owned = new List<Object>();
-    readonly List<Transform> fans = new List<Transform>();
+    readonly Material crowdMaterial;
     readonly List<Transform> shafts = new List<Transform>();
     readonly Shader lit, flat;
     readonly Mesh cube, sphere, cylinder;
@@ -92,17 +92,20 @@ public sealed partial class Club
         batches.Clear();
     }
 
-    void Label(string value,float x,float y,float z,float maxWidth,float height)
+    void Label(Shader shader,string value,float x,float y,float z,float maxWidth,float height)
     {
         var tr=Group("Sign");
         tr.position=new Vector3(x,y,z);
         var text=tr.gameObject.AddComponent<TextMesh>();
         text.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        tr.GetComponent<MeshRenderer>().sharedMaterial=text.font.material;
+
         text.anchor=TextAnchor.MiddleCenter;
         text.fontSize=96;
         text.characterSize=height/9;
         text.text=value;
+        var material=new Material(shader){mainTexture=text.font.material.mainTexture};
+        owned.Add(material);
+        tr.GetComponent<MeshRenderer>().sharedMaterial=material;
         float widthNow=tr.GetComponent<Renderer>().bounds.size.x;
         if(widthNow>maxWidth) tr.localScale=Vector3.one*(maxWidth/widthNow);
     }
@@ -185,7 +188,7 @@ public sealed partial class Club
         }
         Box(wall,0,7.7f,Gate,4,8.7f,.5f);
         Box(black,0,4.45f,Gate-.45f,6,1.7f,.5f);
-        Label(show.venue.ToUpperInvariant(),0,4.5f,Gate-.74f,5.7f,1);
+        Label(game.sign,show.venue.ToUpperInvariant(),0,4.5f,Gate-.74f,5.7f,1);
         Box(red,0,3.45f,Gate-.55f,4,.09f,.1f);
         Box(black,0,2,-23,width*2,4,.3f);
         for(int i=-8;i<=8;i++)
@@ -198,7 +201,7 @@ public sealed partial class Club
         Box(black,0,.55f,stage+2,width*2,1.1f,4.5f);
         Box(red,0,1.08f,stage-.29f,width*2,.06f,.07f);
         Box(black,0,roof*.53f,stage+4,width*1.6f,roof*.85f,.2f);
-        Label(show.artist.ToUpperInvariant(),0,Mathf.Min(roof*.68f,6.45f),stage+3.8f,
+        Label(game.sign,show.artist.ToUpperInvariant(),0,Mathf.Min(roof*.68f,6.45f),stage+3.8f,
             Mathf.Min(width*1.26f,12f),Mathf.Min(roof*.24f,1.8f));
         var barMesh=new Mesh();
         barMesh.vertices=new[]{Vector3.zero,Vector3.right,Vector3.up,Vector3.right+Vector3.up};
@@ -220,7 +223,6 @@ public sealed partial class Club
         }
         Box(black,0,1.56f,stage+1.6f,3,.94f,1.2f);
         Box(blue,0,1.91f,stage+.98f,3,.06f,.07f);
-        Label("LIVE",0,1.53f,stage+.95f,1.6f,.44f);
         for(int i=-3;i<=3;i++)
         {
             float x=i*width/4;
@@ -243,14 +245,15 @@ public sealed partial class Club
                 Box(i%2==0?blue:red,x,roof*.52f,stage+2,.065f,roof*.66f,.06f);
             }
         }
-        Label((level+1).ToString("00")+"    /    LIVE  SET",0,3.54f,Gate+1,3.5f,.38f);
         Lamp(0,4,-15,new Color(1,.32f,.16f),22,13);
         Lamp(-4,3,-4,new Color(.16f,.19f,1),30,14);
         Lamp(4,4,stage-3,new Color(1,.035f,.11f),45,17);
         pulse=Lamp(-3,4,stage-2,new Color(.1f,.26f,1),55,18);
         Merge(root);
-        CreateArtist(level==11);
-        Crowd(level);
+        stageRig=new StageRig(root,stage,level==11);
+        crowdMaterial=new Material(game.audience){enableInstancing=true};
+        owned.Add(crowdMaterial);
+        Crowd(level,game.footprint);
     }
 
     void Shaft(Shader shader,float x,float y,float z,bool warm)
@@ -268,65 +271,6 @@ public sealed partial class Club
         shafts.Add(tr);
     }
 
-    void Crowd(int level)
-    {
-        var face=HeadMesh(false);
-        var skin=Paint(lit,"C99075");
-        var fabric=Paint(lit,"3B3547");
-        var pale=Paint(lit,"BFB6AE");
-        var denim=Paint(lit,"36435A");
-        var wine=Paint(lit,"632038");
-        var hair=Paint(lit,"664536");
-        var clothes=new[]{black,denim,fabric,black,wine,black,pale};
-        var rng=new System.Random(442+level);
-        float Random01() => (float)rng.NextDouble();
-        for(int batch=0;batch<6;batch++)
-        {
-            int count=22+level*4;
-            for(int i=0;i<count;i++)
-            {
-                int slot=i*6+batch;
-                int columns=Mathf.FloorToInt((width-1.2f)/.77f);
-                int row=slot/(columns*2);
-                float x=(.89f+(slot/2%columns)*.77f+Random01()*.18f)*(slot%2==0?-1:1);
-                float z=stage-1.25f-row*1.15f-Random01()*.55f;
-                float h=.87f+Random01()*.18f;
-                var coat=clothes[rng.Next(clothes.Length)];
-                var jeans=Random01()<.35f?denim:black;
-                var haircut=Random01()<.24f?hair:black;
-                Vector3 Point(float dx,float y,float dz=0) => new Vector3(x+dx,y*h,z+dz);
-                Part(coat,Point(0,.82f),new Vector3(.93f+Random01()*.18f,h,1),torsoMesh,Quaternion.identity);
-                Part(coat,Point(0,1.39f),new Vector3(.55f,.26f*h,.33f),sphere,Quaternion.identity);
-                Part(skin,Point(0,1.49f),new Vector3(.145f,.12f*h,.145f),cylinder,Quaternion.identity);
-                Part(skin,Point(0,1.625f),new Vector3(1,h,1),face,Quaternion.Euler(-7,Random01()*55-27,0));
-                Part(haircut,Point(0,1.68f,-.025f),new Vector3(.198f,.178f,.203f),sphere,Quaternion.identity);
-                if(slot%3==0)
-                {
-                    Part(coat,Point(0,1.42f,-.105f),new Vector3(.41f,.25f,.31f),sphere,Quaternion.identity);
-                    Part(coat,Point(0,1.72f),new Vector3(.227f,.047f,.23f),cylinder,Quaternion.identity);
-                    Box(coat,x,1.69f*h,z+.14f,.22f,.03f,.23f);
-                }
-                else if(slot%4==0)
-                    Part(haircut,Point(0,1.52f,-.1f),new Vector3(.29f,.44f,.22f),sphere,Quaternion.identity);
-                if(slot%5==1)
-                    for(int stripe=0;stripe<3;stripe++)
-                        Box(coat==pale?black:pale,x,(1.27f-stripe*.058f)*h,z-.163f,.21f-.04f*stripe,.029f,.015f);
-                for(int side=-1;side<=1;side+=2)
-                {
-                    Part(jeans,Point(.11f*side,.48f),new Vector3(.2f,.41f*h,.22f),cylinder,Quaternion.identity);
-                    Box(i%3==0?pale:steel,x+.11f*side,.074f,z+.038f,.19f,.15f,.31f);
-                    bool up=side==1 && i%3==0 || side==-1 && i%7==0;
-                    Part(coat,Point(.28f*side,up?1.66f:1.13f),new Vector3(.14f,.34f*h,.16f),cylinder,Quaternion.Euler(0,0,up?-17*side:8*side));
-                    Part(skin,Point(.36f*side,up?2:.8f),Vector3.one*.13f,sphere,Quaternion.identity);
-                    if(up && i%2==0) Box(sign,x+.36f*side,2.08f*h,z,.095f,.17f,.025f);
-                }
-            }
-            var tr=Group("Audience");
-            Merge(tr);
-            fans.Add(tr);
-        }
-    }
-
     public void Animate(float beat,float hype,AudioSource audio)
     {
         bool live=audio.isPlaying;
@@ -340,9 +284,8 @@ public sealed partial class Club
             var scale=meters[i].localScale;
             meters[i].localScale=new Vector3(width*.034f,Mathf.Lerp(scale.y,.12f+value*1.85f,Time.deltaTime*18),1);
         }
-        AnimateArtist(beat,hype);
-        for(int i=0;i<fans.Count;i++)
-            fans[i].localPosition=Vector3.up*(.035f+hype*.15f)*Mathf.Max(0,Mathf.Sin((beat+i*.075f)*Mathf.PI*2));
+        stageRig.Animate(beat,hype,turn);
+        crowdMaterial.SetVector("_Rhythm",new Vector4(beat,hype,energy,live?1:0));
         for(int i=0;i<shafts.Count;i++)
             shafts[i].localRotation=Quaternion.Euler(0,28*Mathf.Sin(beat*.41f+i),0);
         pulse.intensity=26+(live?energy:Mathf.Pow(1-Mathf.Repeat(beat,1),3))*(42+60*hype);

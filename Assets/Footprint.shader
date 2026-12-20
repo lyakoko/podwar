@@ -1,0 +1,31 @@
+Shader "Podwar/Footprint"
+{
+    SubShader
+    {
+        Tags { "Queue"="Transparent-10" "RenderType"="Transparent" "RenderPipeline"="UniversalPipeline" }
+        Pass
+        {
+            Blend SrcAlpha OneMinusSrcAlpha
+            ZWrite Off
+            Cull Off
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            struct Varyings { float4 position:SV_POSITION; float2 uv:TEXCOORD0; };
+            Varyings vert(float3 position:POSITION,float2 uv:TEXCOORD0)
+            {
+                Varyings o;
+                o.position=TransformObjectToHClip(position);
+                o.uv=uv;
+                return o;
+            }
+            half4 frag(Varyings i):SV_Target
+            {
+                half a=saturate(1-dot(i.uv,i.uv));
+                return half4(.004,.003,.009,.87*a*a);
+            }
+            ENDHLSL
+        }
+    }
+}

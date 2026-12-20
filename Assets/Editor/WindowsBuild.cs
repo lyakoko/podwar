@@ -32,7 +32,10 @@ public static class WindowsBuild
         root.lit = Shader.Find("Universal Render Pipeline/Lit");
         root.flat = Shader.Find("Universal Render Pipeline/Unlit");
         root.beam = Shader.Find("Podwar/LightShaft");
-        if (!root.beam || !root.lit || !root.flat) throw new Exception("Missing URP shaders");
+        root.audience=Shader.Find("Podwar/Audience");
+        root.footprint=Shader.Find("Podwar/Footprint");
+        root.sign=Shader.Find("Podwar/Sign");
+        if (!root.sign || !root.footprint || !root.audience || !root.beam || !root.lit || !root.flat) throw new Exception("Missing URP shaders");
         EditorSceneManager.SaveScene(scene, "Assets/Club.unity");
         AssetDatabase.SaveAssets();
         var report = BuildPipeline.BuildPlayer(new[]{"Assets/Club.unity"}, "Build/Podwar.exe",

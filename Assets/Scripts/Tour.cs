@@ -7,8 +7,9 @@ using UnityEngine.Networking;
 
 public partial class Tour : MonoBehaviour
 {
-    public Shader lit, flat, beam;
-    enum Mode { Menu, Select, Walk, Talk, Loading, Concert, Pause, Result, Options, Portrait }
+    public Shader lit, flat, beam, audience, footprint, sign;
+    enum Mode { Menu, Select, Walk, Talk, Loading, Concert, Pause, Result, Options, Portrait, Venue }
+    int venueView;
     int portraitView;
     bool reviewing;
     Mode mode, beforePause;
@@ -53,20 +54,46 @@ public partial class Tour : MonoBehaviour
         RenderSettings.fogDensity=.026f;
         ChangeVenue(0);
         MainMenu();
+        if(Array.IndexOf(Environment.GetCommandLineArgs(),"-checkShow")>=0)
+        {
+            Invoke(nameof(CheckShow),.1f);
+            return;
+        }
         reviewing=Array.IndexOf(Environment.GetCommandLineArgs(),"-portraitReview")>=0;
         if(reviewing) StartCoroutine(Review());
+        else if(Array.IndexOf(Environment.GetCommandLineArgs(),"-venueReview")>=0)
+        {
+            reviewing=true;
+            StartCoroutine(ReviewVenue());
+        }
     }
 
-    void OpenPortrait()
+    void OpenPortrait(int index=11)
     {
-        ChangeVenue(11);
+        ChangeVenue(index);
+        portraitView=1;
         club.ShowPortrait(true);
         SetMode(Mode.Portrait);
+    }
+
+    IEnumerator ReviewVenue()
+    {
+        OpenPortrait(0);
+        for(int i=0;i<5;i++)
+        {
+            if(i==1) SetMode(Mode.Venue);
+            venueView=i-1;
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            SavePortrait("venue-"+i);
+        }
+        Application.Quit();
     }
 
     IEnumerator Review()
     {
         OpenPortrait();
+        portraitView=0;
         for(int i=0;i<7;i++)
         {
             if(i==1) club.ToggleShades();
@@ -106,6 +133,7 @@ public partial class Tour : MonoBehaviour
 
     void SetMode(Mode next)
     {
+        if(mode==Mode.Venue && next!=Mode.Venue) eyes.fieldOfView=74;
         if(mode==Mode.Portrait && next!=Mode.Portrait)
         {
             club.ShowPortrait(false);
@@ -226,7 +254,7 @@ public partial class Tour : MonoBehaviour
         }
         if(Input.GetKeyDown(KeyCode.Escape))
         {
-            if(mode==Mode.Portrait) SetMode(Mode.Select);
+            if(mode==Mode.Portrait || mode==Mode.Venue) SetMode(Mode.Select);
             else if(mode==Mode.Pause) Resume();
             else if(mode==Mode.Walk || mode==Mode.Concert) Pause();
             else if(mode==Mode.Talk) SetMode(Mode.Walk);
@@ -234,7 +262,31 @@ public partial class Tour : MonoBehaviour
             else Application.Quit();
             return;
         }
-        if(mode==Mode.Portrait)
+        if(mode==Mode.Venue)
+        {
+            float z=club.stage;
+            eyes.fieldOfView=venueView==2?44:65;
+            switch(venueView)
+            {
+                case 0:
+                    eyes.transform.position=new Vector3(0,1.71f,z-6);
+                    eyes.transform.LookAt(new Vector3(0,2.7f,z));
+                    break;
+                case 1:
+                    eyes.transform.position=new Vector3(-.15f,2.56f,z-.55f);
+                    eyes.transform.LookAt(new Vector3(.35f,1.53f,z-4.1f));
+                    break;
+                case 2:
+                    eyes.transform.position=new Vector3(0,1.65f,z-.55f);
+                    eyes.transform.LookAt(new Vector3(-1.68f,1.47f,z-1.6f));
+                    break;
+                default:
+                    eyes.transform.position=new Vector3(3.2f,3.8f,z-9);
+                    eyes.transform.LookAt(new Vector3(0,1.7f,z));
+                    break;
+            }
+        }
+        else if(mode==Mode.Portrait)
         {
             eyes.fieldOfView=36;
             float height=portraitView==0?2.71f:portraitView==1?2.28f:1.99f;

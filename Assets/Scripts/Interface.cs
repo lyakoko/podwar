@@ -39,6 +39,7 @@ public partial class Tour
 
     void OnGUI()
     {
+        if(reviewing) return;
         if(textStyle==null) textStyle=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,richText=false};
         float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
@@ -104,18 +105,30 @@ public partial class Tour
                 }
             }
             if(Button(middle-530,590,210,"Назад")) MainMenu();
+            if(mode==Mode.Select && Button(middle-300,590,192,"Посмотреть зал"))
+            {
+                ChangeVenue(0);
+                venueView=0;
+                SetMode(Mode.Venue);
+            }
+            if(mode==Mode.Select && Button(middle-94,590,272,"Рассмотреть ведущего")) OpenPortrait(0);
             if(mode==Mode.Select && Button(middle+192,590,328,"Рассмотреть madk1d",true))
             {
                 OpenPortrait();
             }
         }
+        else if(mode==Mode.Venue)
+        {
+            if(Button(38,624,208,"К списку песен")) SetMode(Mode.Select);
+            if(Button(screen-284,624,246,"Сменить ракурс   "+(venueView+1)+"/4",true))
+                venueView=(venueView+1)%4;
+        }
         else if(mode==Mode.Portrait)
         {
-            if(reviewing) return;
             Fill(28,26,316,132,Ink);
-            Label(48,39,280,52,"madk1d",36,Lime);
+            Label(48,39,280,52,level==11?"madk1d":"Ведущий",36,Lime);
             Label(48,94,280,48,"Зажми левую кнопку мыши\nи тяни для поворота",16,Silver);
-            if(Button(48,488,248,club.Shades?"Снять очки":"Надеть очки")) club.ToggleShades();
+            if(level==11 && Button(48,488,248,club.Shades?"Снять очки":"Надеть очки")) club.ToggleShades();
             string nextView=portraitView==0?"Показать одежду":portraitView==1?"В полный рост":"Крупный план";
             if(Button(48,548,248,nextView)) portraitView=(portraitView+1)%3;
             if(Button(48,608,248,"К списку песен",true)) SetMode(Mode.Select);

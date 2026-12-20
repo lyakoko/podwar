@@ -9,9 +9,9 @@ internal sealed class StageRig
     bool preview;
     public bool Shades {get; private set;}=true;
 
-    public StageRig(Transform parent,float stage)
+    public StageRig(Transform parent,float stage,bool featured)
     {
-        Root=Object.Instantiate(Resources.Load<GameObject>("People/StageArtist"),parent).transform;
+        Root=Object.Instantiate(Resources.Load<GameObject>(featured?"People/StageArtist":"People/StageHost"),parent).transform;
         Root.localPosition=new Vector3(0,1.1f,stage+.32f);
         renderer=Root.GetComponent<SkinnedMeshRenderer>();
         Transform Bone(string name) => System.Array.Find(renderer.bones,t=>t.name==name);
