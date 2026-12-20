@@ -55,9 +55,9 @@ Shader "Podwar/Audience"
                 float intensity=.68+.45*_Rhythm.z;
                 float cold=saturate(dot(n,normalize(float3(-.72,.5,.5))));
                 float warm=saturate(dot(n,normalize(float3(.82,.34,.51))));
-                float3 key=float3(.12,.22,1)*cold+float3(1,.08,.15)*warm;
-                float3 illumination=.19+.26*saturate(n.y)+key*intensity;
-                float3 color=i.color.rgb*illumination+edge*key*.38+key*.028;
+                float3 key=float3(.07,.58,1)*cold+float3(1,.12,.038)*warm;
+                float3 illumination=.026+.045*saturate(n.y)+key*intensity*.36;
+                float3 color=i.color.rgb*illumination+edge*key*(.21+.53*_Rhythm.z)+key*.003;
                 if(i.color.a<.5) color=i.color.rgb*1.8;
                 return half4(color,1);
             }

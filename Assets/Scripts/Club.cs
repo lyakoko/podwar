@@ -137,11 +137,11 @@ public sealed partial class Club
         float roof=6+expansion;
         steel=Paint(lit,"45444B");
         black=Paint(lit,"15141D");
-        wall=Paint(lit,"875B4B");
+        wall=Paint(lit,"423637");
         Masonry(wall);
-        var concrete=Paint(lit,"555462");
-        red=Paint(flat,level%2==0?"FF244D":"FF702E");
-        blue=Paint(flat,level%2==0?"435AFF":"C536FF");
+        var concrete=Paint(lit,"292832");
+        red=Paint(flat,"FF2414");
+        blue=Paint(flat,"DCE6FC");
         sign=Paint(flat,"E9FF7B");
         var window=Paint(flat,"B78355");
         var floor=Paint(lit,"383744");
@@ -201,8 +201,11 @@ public sealed partial class Club
         Box(black,0,.55f,stage+2,width*2,1.1f,4.5f);
         Box(red,0,1.08f,stage-.29f,width*2,.06f,.07f);
         Box(black,0,roof*.53f,stage+4,width*1.6f,roof*.85f,.2f);
-        Label(game.sign,show.artist.ToUpperInvariant(),0,Mathf.Min(roof*.68f,6.45f),stage+3.8f,
-            Mathf.Min(width*1.26f,12f),Mathf.Min(roof*.24f,1.8f));
+        red.color*=2.6f;
+        blue.color*=1.8f;
+        backdrop=Paint(flat,"FFFFFF");
+        backdrop.mainTexture=Resources.Load<Texture2D>("Visions");
+        Box(backdrop,0,3.54f,stage+3.68f,11.3f,4.96f,.06f);
         var barMesh=new Mesh();
         barMesh.vertices=new[]{Vector3.zero,Vector3.right,Vector3.up,Vector3.right+Vector3.up};
         barMesh.triangles=new[]{0,2,1,1,2,3};
@@ -211,7 +214,7 @@ public sealed partial class Club
         for(int i=-16;i<=16;i++)
         {
             var meter=Group("LED");
-            meter.localPosition=new Vector3(i*width*.043f-width*.017f,1.22f,stage+3.82f);
+            meter.localPosition=new Vector3(i*width*.043f-width*.017f,1.22f,stage+3.52f);
             meter.gameObject.AddComponent<MeshFilter>().sharedMesh=barMesh;
             meter.gameObject.AddComponent<MeshRenderer>().sharedMaterial=i%3==0?red:blue;
             meters[i+16]=meter;
@@ -247,8 +250,9 @@ public sealed partial class Club
         }
         Lamp(0,4,-15,new Color(1,.32f,.16f),22,13);
         Lamp(-4,3,-4,new Color(.16f,.19f,1),30,14);
-        Lamp(4,4,stage-3,new Color(1,.035f,.11f),45,17);
-        pulse=Lamp(-3,4,stage-2,new Color(.1f,.26f,1),55,18);
+        Lamp(4,4,stage-3,new Color(1,.16f,.04f),23,17);
+        pulse=Lamp(-3,4,stage-2,new Color(.03f,.52f,1),55,18);
+        Lamp(0,3.8f,stage-1.6f,new Color(1,.79f,.64f),11,4);
         Merge(root);
         stageRig=new StageRig(root,stage,level==11);
         crowdMaterial=new Material(game.audience){enableInstancing=true};
@@ -256,6 +260,7 @@ public sealed partial class Club
         Crowd(level,game.footprint);
     }
 
+    Material backdrop;
     void Shaft(Shader shader,float x,float y,float z,bool warm)
     {
         var tr=Group("Beam");
@@ -267,7 +272,7 @@ public sealed partial class Club
         mesh.triangles=new[]{0,2,1,1,2,3};
         owned.Add(mesh);
         tr.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
-        tr.gameObject.AddComponent<MeshRenderer>().sharedMaterial=Paint(shader,warm?"FF1445":"4854FF");
+        tr.gameObject.AddComponent<MeshRenderer>().sharedMaterial=Paint(shader,warm?"FF230F":"DBE6FF");
         shafts.Add(tr);
     }
 
@@ -282,13 +287,14 @@ public sealed partial class Club
             int bin=1+Mathf.Abs(i-16)*3;
             float value=live?Mathf.Clamp01(Mathf.Sqrt(spectrum[bin])*6):.3f+.2f*Mathf.Sin(beat*2+i);
             var scale=meters[i].localScale;
-            meters[i].localScale=new Vector3(width*.034f,Mathf.Lerp(scale.y,.12f+value*1.85f,Time.deltaTime*18),1);
+            meters[i].localScale=new Vector3(width*.009f,Mathf.Lerp(scale.y,.12f+value*.46f,Time.deltaTime*18),1);
         }
+        backdrop.color=Color.white*(.54f+energy*.92f);
         stageRig.Animate(beat,hype,turn);
         crowdMaterial.SetVector("_Rhythm",new Vector4(beat,hype,energy,live?1:0));
         for(int i=0;i<shafts.Count;i++)
-            shafts[i].localRotation=Quaternion.Euler(0,28*Mathf.Sin(beat*.41f+i),0);
-        pulse.intensity=26+(live?energy:Mathf.Pow(1-Mathf.Repeat(beat,1),3))*(42+60*hype);
+            shafts[i].localRotation=Quaternion.Euler(0,42*Mathf.Sin(beat*.56f+i),12*Mathf.Cos(beat*.37f+i));
+        pulse.intensity=12+(live?energy:Mathf.Pow(1-Mathf.Repeat(beat,1),3))*(42+60*hype);
     }
 
     public void Dispose()

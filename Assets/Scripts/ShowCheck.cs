@@ -6,6 +6,15 @@ public partial class Tour
     int checkStep, savedProgress;
     double resumeTime;
 
+    System.Collections.IEnumerator ShowFrame()
+    {
+        yield return new WaitForEndOfFrame();
+        var image=new Texture2D(Screen.width,Screen.height,TextureFormat.RGB24,false);
+        image.ReadPixels(new Rect(0,0,Screen.width,Screen.height),0,0);
+        System.IO.File.WriteAllBytes(System.IO.Path.Combine(Application.persistentDataPath,mode==Mode.Menu?"title-check.png":"concert-check.png"),image.EncodeToPNG());
+        Destroy(image);
+    }
+
     void CheckShow()
     {
         bool ok=false;
@@ -21,7 +30,7 @@ public partial class Tour
                 MainMenu();
                 autoPlay=true;
                 var last=Show.All[Show.All.Length-1];
-                last.selection=last.tracks.Count;
+                if(!System.Array.Exists(System.Environment.GetCommandLineArgs(),a=>a=="-localCheck")) last.selection=last.tracks.Count;
                 Enter(Show.All.Length-1,true,true);
                 ok=free && usedCheat;
                 break;
@@ -36,11 +45,16 @@ public partial class Tour
                 ok=mode==Mode.Concert && System.Math.Abs(-Elapsed-resumeTime)<.2;
                 break;
             case 4:
-                if(Elapsed<3 && Time.realtimeSinceStartup<40){ checkStep--; ok=true; break; }
+                if(Elapsed<Mathf.Max(3,notes[0].time+.6f) && Elapsed<music.clip.length-.5f){ checkStep--; ok=true; break; }
+                StartCoroutine(ShowFrame());
+                Debug.Log("Audio playing="+music.isPlaying+" samples="+music.timeSamples+" first="+notes[0].time+" hits="+hits);
                 ok=music.isPlaying && hits>0;
-                if(ok) start=AudioSettings.dspTime-music.clip.length-1;
                 break;
             case 5:
+                start=AudioSettings.dspTime-music.clip.length-1;
+                ok=true;
+                break;
+            case 6:
                 if(mode==Mode.Result && passed && hits==notes.Count && PlayerPrefs.GetInt("career")==savedProgress)
                 {
                     Debug.Log("Show check passed, hits="+hits);

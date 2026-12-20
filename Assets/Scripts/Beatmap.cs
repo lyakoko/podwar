@@ -49,10 +49,12 @@ public static class Beatmap
 
     static readonly int[] Major={0,4,7,11}, Minor={0,3,7,10};
 
+    public static float Period,Phase;
     public static List<Note> Create(AudioClip clip,int level,bool original)
     {
         var notes=new List<Note>();
         float step=60f/Show.All[level].bpm;
+        Period=step; Phase=0;
         if (original)
         {
             for (int n=0;n<64;n++)
@@ -66,6 +68,7 @@ public static class Beatmap
         // Positive energy changes in 10 ms windows locate transients in imported tracks.
         int hop=clip.frequency/100;
         int frames=clip.samples/hop;
+        float low=0,prev=0;
         float[] energy=new float[frames];
         float[] data=new float[hop*clip.channels*100];
         for (int start=0;start<frames;start+=100)
@@ -75,25 +78,60 @@ public static class Beatmap
             {
                 int count=hop*clip.channels;
                 double sum=0;
-                for (int k=j*count;k<(j+1)*count;k++) sum+=data[k]*data[k];
-                energy[start+j]=(float)Math.Sqrt(sum/count);
+                for (int k=j*count;k<(j+1)*count;k+=clip.channels)
+                {
+                    float v=0;
+                    for(int ch=0;ch<clip.channels;ch++) v+=data[k+ch];
+                    v/=clip.channels;
+                    low+=900f/clip.frequency*(v-low);
+                    sum+=low*low*3+v*v*.25+2*(v-prev)*(v-prev);
+                    prev=v;
+                }
+                energy[start+j]=(float)Math.Sqrt(sum/hop);
             }
         }
-        var peaks=new List<int>();
-        float[] rise=new float[frames];
-        for (int i=3;i<frames;i++) rise[i]=energy[i]-energy[i-3];
-        for (int i=4;i<frames-3;i++)
-            if (rise[i]>.009f && rise[i]>=rise[i-1] && rise[i]>rise[i+1]) peaks.Add(i);
-        peaks.Sort((a,b)=>rise[b].CompareTo(rise[a]));
-        var blocked=new bool[frames];
-        int gap=46-level*2;
-        foreach(int i in peaks)
+        float dt=(float)hop/clip.frequency;
+        var rise=new float[frames];
+        for(int i=2;i<frames;i++) rise[i]=Mathf.Max(0,energy[i]-.5f*(energy[i-1]+energy[i-2]));
+        // Correlate attacks over several beats, then fit a fractional period and phase.
+        float best=0;
+        for(int lag=32;lag<=82;lag++)
         {
-            if(blocked[i]) continue;
-            Add(notes,i*.01f,level);
-            for(int j=Math.Max(0,i-gap);j<Math.Min(frames,i+gap);j++) blocked[j]=true;
+            float score=0;
+            for(int i=lag*4;i<frames;i++) score+=rise[i]*(rise[i-lag]+rise[i-2*lag]*.65f+rise[i-4*lag]*.45f);
+            if(score>best){best=score;Period=lag*dt;}
         }
-        notes.Sort((a,b)=>a.time.CompareTo(b.time));
+        float rough=Period;
+        best=0;
+        for(int k=-60;k<=60;k++)
+        {
+            float p=rough+k*.00025f;
+            var bins=new float[Mathf.RoundToInt(p/dt)];
+            for(int i=0;i<frames;i++) bins[Mathf.RoundToInt(i*dt/p*bins.Length)%bins.Length]+=rise[i];
+            for(int i=0;i<bins.Length;i++)
+            {
+                float score=bins[i]+.65f*(bins[(i+1)%bins.Length]+bins[(i+bins.Length-1)%bins.Length]);
+                if(score>best){best=score;Period=p;Phase=i*p/bins.Length;}
+            }
+        }
+        float avg=0;
+        foreach(float v in rise) avg+=v;
+        avg/=Math.Max(1,frames);
+        for(int n=0;Phase+n*Period*.5f<clip.length;n++)
+        {
+            int center=Mathf.RoundToInt((Phase+n*Period*.5f)/dt);
+            bool off=n%2!=0;
+            if(off && level<4) continue;
+            int peak=-1;
+            float threshold=Mathf.Max(.002f,avg*(off?(level<8?4:2):.5f));
+            for(int i=Math.Max(0,center-5);i<Math.Min(frames,center+6);i++)
+                if(rise[i]>threshold){threshold=rise[i];peak=i;}
+            if(peak<0) continue;
+            float when=peak*dt;
+            if(notes.Count>0 && when-notes[notes.Count-1].time<.145f) continue;
+            Add(notes,when,level);
+        }
+        Debug.Log("Pulse "+60/Period+" BPM, phase "+Phase);
         if(notes.Count<8) throw new InvalidOperationException("Слишком мало ударов");
         return notes;
     }

@@ -23,7 +23,7 @@ Shader "Podwar/LightShaft"
             half4 frag(Varyings i):SV_Target
             {
                 float fade = saturate(1-abs(i.uv.x*2-1));
-                return half4(_Color.rgb, fade*fade*pow(1-i.uv.y,2)*.34);
+                return half4(_Color.rgb, (fade*fade+.26*pow(fade,12))*pow(saturate(1-i.uv.y),1.4)*.68);
             }
             ENDHLSL
         }

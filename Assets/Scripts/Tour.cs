@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.Networking;
 
 public partial class Tour : MonoBehaviour
@@ -29,6 +30,9 @@ public partial class Tour : MonoBehaviour
     static readonly KeyCode[] Keys={KeyCode.D,KeyCode.F,KeyCode.J,KeyCode.K};
     static readonly KeyCode[] Arrows={KeyCode.LeftArrow,KeyCode.DownArrow,KeyCode.UpArrow,KeyCode.RightArrow};
 
+    AudioSource pad;
+    float kick;
+    int countIn;
     void Awake()
     {
         QualitySettings.vSyncCount=0;
@@ -40,6 +44,24 @@ public partial class Tour : MonoBehaviour
         AudioListener.volume=PlayerPrefs.GetFloat("volume",.72f);
         eyes=new GameObject("Eyes").AddComponent<Camera>();
         eyes.gameObject.AddComponent<AudioListener>();
+        Application.runInBackground=true;
+        for(int i=0;i<4;i++) SetKey(i,(KeyCode)PlayerPrefs.GetInt("lane"+i,(int)Keys[i]));
+        pad=gameObject.AddComponent<AudioSource>();
+        var tap=new float[4400];
+        for(int i=0;i<tap.Length;i++){
+            float t=i/44100f;
+            tap[i]=Mathf.Exp(-52*t)*(.52f*Mathf.Sin(920*t+8*(1-Mathf.Exp(-400*t)))+.14f*Mathf.Sin(5800*t));
+        }
+        pad.clip=AudioClip.Create("Pad",tap.Length,1,44100,false);
+        pad.clip.SetData(tap,0);
+        eyes.GetUniversalAdditionalCameraData().renderPostProcessing=true;
+        var volume=gameObject.AddComponent<UnityEngine.Rendering.Volume>();
+        volume.isGlobal=true;
+        var bloom=volume.profile.Add<Bloom>();
+        bloom.threshold.Override(.68f);
+        bloom.intensity.Override(.52f);
+        bloom.scatter.Override(.74f);
+        volume.profile.Add<Vignette>().intensity.Override(.34f);
         eyes.nearClipPlane=.04f;
         eyes.farClipPlane=85;
         eyes.fieldOfView=74;
@@ -47,7 +69,7 @@ public partial class Tour : MonoBehaviour
         eyes.backgroundColor=new Color(.014f,.018f,.06f);
         music=gameObject.AddComponent<AudioSource>();
         RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight=new Color(.43f,.42f,.54f);
+        RenderSettings.ambientLight=new Color(.13f,.13f,.2f);
         RenderSettings.fog=true;
         RenderSettings.fogColor=new Color(.045f,.035f,.09f);
         RenderSettings.fogMode=FogMode.ExponentialSquared;
@@ -56,7 +78,8 @@ public partial class Tour : MonoBehaviour
         MainMenu();
         if(Array.IndexOf(Environment.GetCommandLineArgs(),"-checkShow")>=0)
         {
-            Invoke(nameof(CheckShow),.1f);
+            StartCoroutine(ShowFrame());
+            Invoke(nameof(CheckShow),.45f);
             return;
         }
         reviewing=Array.IndexOf(Environment.GetCommandLineArgs(),"-portraitReview")>=0;
@@ -139,6 +162,7 @@ public partial class Tour : MonoBehaviour
             club.ShowPortrait(false);
             eyes.fieldOfView=74;
         }
+        if(next!=Mode.Concert && next!=Mode.Pause) eyes.fieldOfView=74;
         mode=next;
         bool locked=mode==Mode.Walk && !console;
         Cursor.lockState=locked?CursorLockMode.Locked:CursorLockMode.None;
@@ -205,10 +229,13 @@ public partial class Tour : MonoBehaviour
         }
         else track=Current.DisplayTitle;
         Debug.Log("Concert "+(level+1)+" | "+(clip.name.StartsWith("ПОДШАР")?"training":"local")+" | "+notes.Count+" notes | "+clip.length+" s");
+        if(path!=null && !clip.name.StartsWith("ПОДШАР")) track=Current.DisplayTitle+"  /  "+(60/Beatmap.Period).ToString("0.#")+" BPM";
+        Debug.Log("First onset "+notes[0].time);
         music.clip=clip;
         combo=hits=bestCombo=judged=0;
         points=feedbackUntil=0;
         eyes.transform.SetPositionAndRotation(new Vector3(0,1.78f,club.stage-6),Quaternion.Euler(-10,0,0));
+        countIn=4;
         start=AudioSettings.dspTime+2.5;
         music.PlayScheduled(start);
         SetMode(Mode.Concert);
@@ -239,6 +266,20 @@ public partial class Tour : MonoBehaviour
 
     void Update()
     {
+        if(mode==Mode.Options && binding>=0)
+        {
+            if(Input.GetKeyDown(KeyCode.Escape)) binding=-1;
+            for(int i=0;i<=26 && binding>=0;i++){
+                var k=i==26?KeyCode.Space:(KeyCode)((int)KeyCode.A+i);
+                if(k==KeyCode.R || !Input.GetKeyDown(k)) continue;
+                int other=Array.IndexOf(Keys,k);
+                if(other>=0) SetKey(other,Keys[binding]);
+                SetKey(binding,k);
+                binding=-1;
+                pad.Play();
+            }
+            return;
+        }
         if(Input.GetKeyDown(KeyCode.BackQuote) || Input.GetKeyDown(KeyCode.F1))
         {
             console=!console;
@@ -304,7 +345,7 @@ public partial class Tour : MonoBehaviour
         }
         if(mode!=Mode.Pause)
         {
-            beat=mode==Mode.Concert?Elapsed*Current.bpm/60:Time.time*1.6f;
+            beat=mode==Mode.Concert?(Elapsed-Beatmap.Phase)/Beatmap.Period:Time.time*1.6f;
             club.Animate(beat,mode==Mode.Concert?Mathf.Clamp01(combo/18f):.1f,music);
         }
     }
@@ -337,6 +378,14 @@ public partial class Tour : MonoBehaviour
 
     void Play()
     {
+        if(Elapsed<0 && Mathf.CeilToInt(-Elapsed)<countIn){
+            countIn=Mathf.CeilToInt(-Elapsed);
+            pad.PlayOneShot(pad.clip,.64f);
+        }
+        kick=Mathf.MoveTowards(kick,0,Time.deltaTime*5);
+        eyes.fieldOfView=49-kick*1.35f;
+        eyes.transform.position=new Vector3(.38f*Mathf.Sin(beat*.27f),1.86f+.04f*kick,club.stage-5.65f);
+        eyes.transform.LookAt(new Vector3(0,1.24f,club.stage));
         float t=Elapsed-offset*.001f;
         for(int i=0;i<notes.Count;i++)
         {
@@ -373,7 +422,7 @@ public partial class Tour : MonoBehaviour
         judged++;
         float value=delta<=.04f?1:delta<=.08f?.85f:delta<=.12f?.65f:delta<=.16f?.35f:0;
         points+=value;
-        if(value>0){ hits++; combo++; }
+        if(value>0){ flash[note.lane]=Time.time+.2f; kick=1; pad.PlayOneShot(pad.clip,.48f); hits++; combo++; }
         else combo=0;
         bestCombo=Mathf.Max(combo,bestCombo);
         feedback=value==1?"PERFECT":value>.8f?"GREAT":value>.5f?"GOOD":value>0?"BAD":"MISS";

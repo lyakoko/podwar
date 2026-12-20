@@ -36,13 +36,15 @@ Shader "Podwar/StageSkin"
                 float3 fill=normalize(float3(.84,.24,-.5));
                 float3 rim=normalize(float3(.7,.75,.9));
                 float diffuse=saturate(dot(n,key)*.68+.32);
-                float3 light=.16+diffuse*float3(1.05,.94,.87)+saturate(dot(n,fill))*float3(.27,.31,.4);
-                light+=_Stage*(saturate(n.x)*float3(1,.06,.12)+saturate(-n.x)*float3(.08,.2,1.3));
+                float3 light=.085+diffuse*float3(.88,.77,.71)+saturate(dot(n,fill))*float3(.27,.31,.4);
+                light+=_Stage*(saturate(n.x)*float3(.86,.21,.08)+saturate(-n.x)*float3(.03,.52,.96));
                 float gloss=1-smoothstep(.02,.24,i.color.r);
                 float spec=pow(saturate(dot(normalize(key+view),n)),32)*(.05+.13*gloss);
                 float fresnel=pow(1-saturate(abs(dot(n,view))),3);
                 float edge=saturate(dot(n,rim))*fresnel;
-                return half4(i.color*light+spec+edge*float3(.42,.52,.7),1);
+                float3 strip=pow(saturate(dot(n,normalize(view+rim))),54)*float3(.24,.62,.94);
+                float thread=sin(i.world.y*2100)*sin(i.world.x*1700);
+                return half4(i.color*light*(1+.035*thread)+spec+gloss*strip+edge*float3(.32,.68,.94),1);
             }
             ENDHLSL
         }

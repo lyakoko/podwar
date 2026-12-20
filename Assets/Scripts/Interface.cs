@@ -3,12 +3,13 @@ using UnityEngine;
 
 public partial class Tour
 {
-    static readonly Color Lime=new Color(.83f,1,.21f);
-    static readonly Color Ink=new Color(.024f,.024f,.05f,.91f);
-    static readonly Color Smoke=new Color(.10f,.10f,.15f,.93f);
+    static readonly Color Lime=new Color(1,.94f,.87f);
+    static readonly Color Ink=new Color(.018f,.015f,.017f,.94f);
+    static readonly Color Smoke=new Color(.105f,.09f,.09f,.85f);
     static readonly Color Rose=new Color(1,.22f,.43f);
     static readonly Color Silver=new Color(.79f,.79f,.85f);
     static readonly string[] Names={"D","F","J","K"};
+    Texture2D poster;
     GUIStyle textStyle;
     float screen;
     bool focusCommand;
@@ -32,8 +33,11 @@ public partial class Tour
     {
         Rect r=new Rect(x,y,w,50);
         bool active=hot || r.Contains(Event.current.mousePosition);
-        Fill(x,y,w,50,active?Lime:Smoke);
-        Label(x+16,y,w-30,50,text,19,active?Color.black:Color.white);
+        bool home=mode==Mode.Menu;
+        bool hover=r.Contains(Event.current.mousePosition);
+        Fill(x,y,w,50,hover?Lime:hot?new Color(.84f,.045f,.035f):home?Color.clear:Smoke);
+        if(home && !active) Fill(x,y+49,w,1,new Color(1,1,1,.25f));
+        Label(x+16,y,w-30,50,home?text.ToUpperInvariant():text,home?21:18,hover?Color.black:Color.white);
         return GUI.Button(r,GUIContent.none,GUIStyle.none);
     }
 
@@ -45,24 +49,33 @@ public partial class Tour
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
         screen=Screen.width/scale;
         float middle=screen*.5f;
+        if(mode==Mode.Menu || mode==Mode.Select || mode==Mode.Options)
+        {
+            if(!poster) poster=Resources.Load<Texture2D>("Poster");
+            GUI.DrawTexture(new Rect(0,0,screen,Screen.height/scale),poster,ScaleMode.ScaleAndCrop);
+            if(mode!=Mode.Menu) Fill(0,0,screen,Screen.height/scale,new Color(0,0,0,.54f));
+        }
         GUI.enabled=!console;
         if(mode==Mode.Menu)
         {
-            Fill(0,0,500,Screen.height/scale,Ink);
+
             Label(48,72,400,32,"МОСКВА   /   КОНЦЕРТНЫЙ ТУР",17,Lime);
-            Label(42,105,458,112,"ПОДШАР",89,Color.white);
+            textStyle.fontStyle=FontStyle.BoldAndItalic;
+            Label(39,92,565,131,"ПОДШАР",103,Color.white);
+            textStyle.fontStyle=FontStyle.Bold;
             Label(48,218,410,40,"ПРОЙДЕНО   "+unlocked+"  /  "+Show.All.Length,17,Silver);
             Fill(48,268,395,4,Smoke);
-            Fill(48,268,395*unlocked/Show.All.Length,4,Lime);
+            Fill(48,268,395*unlocked/Show.All.Length,4,Color.red);
             if(Button(48,321,395,unlocked==0?"Начать карьеру":unlocked==12?"Повторить финал":"Продолжить карьеру",true))
                 Enter(Math.Min(unlocked,11),false,false);
             if(Button(48,379,395,"Свободная игра")) SetMode(Mode.Select);
-            if(Button(48,437,395,"Настройки звука")) SetMode(Mode.Options);
+            if(Button(48,437,395,"Звук и управление")) SetMode(Mode.Options);
             if(Button(48,495,395,"Выйти")) Application.Quit();
             Label(48,635,410,44,"F1   /   КОНСОЛЬ ТЕСТИРОВАНИЯ",15,Silver);
         }
         else if(mode==Mode.Options)
         {
+            Controls();
             Fill(48,90,620,520,Ink);
             Label(75,115,510,60,"ЗВУК",44,Lime);
             Label(75,205,460,30,"Громкость",20,Color.white);
@@ -73,6 +86,8 @@ public partial class Tour
             Label(75,432,560,40,"Свои файлы   /   Music/01.mp3 … Music/12.mp3",17,Silver);
             if(Button(75,500,220,"Сохранить",true))
             {
+                binding=-1;
+                for(int i=0;i<4;i++) PlayerPrefs.SetInt("lane"+i,(int)Keys[i]);
                 PlayerPrefs.SetFloat("volume",AudioListener.volume);
                 PlayerPrefs.SetInt("offset",offset);
                 PlayerPrefs.SetInt("local",local?1:0);
@@ -94,6 +109,7 @@ public partial class Tour
                 Rect row=new Rect(x,y,428,54);
                 bool hover=row.Contains(Event.current.mousePosition);
                 Fill(x,y,428,54,hover?Lime:Smoke);
+                Fill(x,y,3,54,s.Selected==null?Color.gray:Color.red);
                 Label(x+14,y+1,407,28,(i+1).ToString("00")+"    "+s.artist,18,hover?Color.black:Color.white);
                 Label(x+14,y+26,405,24,s.DisplayTitle+"    /    "+s.venue,14,hover?Color.black:s.Selected==null?Silver:Lime);
                 if(s.tracks.Count>0 && Button(x+434,y,86,(s.selection+1)+"/"+(s.tracks.Count+1)+" ›"))
@@ -187,42 +203,98 @@ public partial class Tour
         else focusCommand=true;
     }
 
-    static float LaneX(float middle,int lane)
+    int binding=-1;
+    readonly float[] flash=new float[4];
+    readonly Color[] neon={new Color(1,.32f,.22f),new Color(1,.74f,.57f),new Color(.85f,.95f,1),new Color(.44f,.74f,1)};
+    void Controls()
     {
-        return middle+(lane-2)*76+(lane<2?-132:132);
+        Fill(690,90,540,520,Ink);
+        Label(720,115,480,60,"УПРАВЛЕНИЕ",38,Lime);
+        Label(720,175,490,40,"Стрелки работают всегда. Выбери вторую клавишу.",16,Silver);
+        for(int i=0;i<4;i++)
+        {
+            Arrow(755,248+i*61,i,neon[i],1);
+            if(Button(800,223+i*61,395,binding==i?"Буква кроме R или пробел • Esc отмена":Names[i],binding==i)) binding=i;
+        }
+        if(Button(725,500,310,"Сбросить на D F J K"))
+        {
+            binding=-1;
+            for(int i=0;i<4;i++) SetKey(i,(KeyCode)("dfjk"[i]));
+        }
     }
 
-    void RhythmUI(float middle)
+    void SetKey(int i,KeyCode k)
+    {
+        Keys[i]=k;
+        Names[i]=k==KeyCode.Space?"Space":k.ToString();
+    }
+
+    readonly Texture2D[] icons=new Texture2D[4];
+    void Arrow(float x,float y,int lane,Color c,float size)
+    {
+        if(!icons[lane])
+        {
+            var icon=new Texture2D(72,72,TextureFormat.RGBA32,false);
+            for(int j=0;j<72;j++)
+            for(int i=0;i<72;i++)
+            {
+                float u=i-35.5f,v=j-35.5f;
+                float h=lane==0?-u:lane==1?-v:lane==2?v:u;
+                float w=Mathf.Abs(lane==0||lane==3?v:u);
+                bool shape=(w<8 && h>=-30 && h<18) || (w<32 && h<=34-w && h>=14-w);
+                icon.SetPixel(i,j,shape?Color.white:Color.clear);
+            }
+            icon.Apply(false,true);
+            icons[lane]=icon;
+        }
+        GUI.color=c;
+        GUI.DrawTexture(new Rect(x-18*size,y-18*size,36*size,36*size),icons[lane]);
+        GUI.color=Color.white;
+    }
+
+    void RhythmUI(float m)
     {
         float t=Elapsed-offset*.001f;
-        Fill(26,24,356,84,Ink);
-        Label(42,32,332,31,Current.artist+"    /    "+Current.venue,17,Lime);
-        Label(42,66,332,31,track,16,Color.white);
-        Fill(screen-244,24,218,84,Ink);
-        Label(screen-232,28,192,42,"×"+combo+"   "+(points/Mathf.Max(1,judged)).ToString("P0"),26,Lime,true);
-        Label(screen-232,69,192,30,autoPlay?"AUTOPLAY":"ЦЕЛЬ  "+Goal.ToString("P0"),16,Color.white,true);
-        Fill(0,0,screen*Mathf.Clamp01(Elapsed/music.clip.length),5,Lime);
-        for(int lane=0;lane<4;lane++)
+        float speed=216+level*9;
+        float left=m-116;
+        Fill(left,283,232,396,new Color(.012f,.01f,.009f,.84f));
+        Fill(left,283,232,3,Smoke);
+        Fill(left,283,232*Mathf.Clamp01(Elapsed/music.clip.length),3,Color.white);
+        Label(left,289,232,34,Elapsed<0?"СТАРТ   "+Mathf.CeilToInt(-Elapsed):"×"+combo+"     "+(points/Mathf.Max(1,judged)).ToString("P0")+(autoPlay?"   AUTO":""),19,Color.white,true);
+        Fill(left,323,232,1,Smoke);
+        for(int i=0;i<4;i++)
         {
-            float x=LaneX(middle,lane);
-            Fill(x,188,73,481,new Color(0,0,.03f,.52f));
-            bool down=Input.GetKey(Keys[lane])||Input.GetKey(Arrows[lane]);
-            Fill(x,578,73,6,down?Color.white:Lime);
-            Label(x,588,73,70,Names[lane],31,down?Lime:Color.white,true);
+            float x=left+29+i*58;
+            bool down=Input.GetKey(Keys[i])||Input.GetKey(Arrows[i]);
+            float glow=Mathf.Clamp01((flash[i]-Time.time)*5);
+            Color c=neon[i];
+            Fill(x-28,325,56,303,new Color(c.r,c.g,c.b,.055f+glow*.23f));
+            Fill(x-27,572,54,54,down?Color.white:Color.Lerp(Smoke,c,glow));
+            Arrow(x,599,i,down||glow>.5f?Color.black:c,1);
+            Label(x-29,628,58,32,Names[i],Names[i].Length>1?13:18,Color.white,true);
+            if(glow>0) for(int j=0;j<7;j++){
+                float a=j*2.4f, r=29+32*(1-glow);
+                Fill(x+r*Mathf.Cos(a),599+r*Mathf.Sin(a),4*glow,4*glow,c);
+            }
         }
         foreach(var n in notes)
         {
             if(n.judged) continue;
-            float y=581-(n.time-t)*(235+level*13);
-            if(y<188) break;
-            Fill(LaneX(middle,n.lane)+3,y-9,67,18,n.lane==0||n.lane==3?Rose:Lime);
+            float y=599-(n.time-t)*speed;
+            if(y<339) break;
+            float x=left+29+n.lane*58;
+            var c=neon[n.lane];
+            Fill(x-24,y-17,48,34,c);
+            Arrow(x,y,n.lane,Ink,.8f);
         }
-        Fill(middle-115,532,230,136,Ink);
-        if(Elapsed<0) Label(middle-110,537,220,53,"СТАРТ   "+Mathf.CeilToInt(-Elapsed),27,Color.white,true);
-        else if(Time.time<feedbackUntil) Label(middle-110,537,220,53,feedback,29,feedback=="MISS"?Rose:Lime,true);
-        int remaining=Mathf.Max(0,Mathf.CeilToInt(music.clip.length-Mathf.Max(0,Elapsed)));
-        Label(middle-110,590,220,36,(remaining/60)+":"+(remaining%60).ToString("00"),22,Color.white,true);
-        Label(middle-110,629,220,28,"R  заново   /   ESC  пауза",14,Silver,true);
+        Label(left,655,232,22,"R  заново   /   ESC  пауза",12,Silver,true);
+        if(Elapsed>=0 && judged==0 && notes[0].time-t>1)
+            Label(left,409,232,50,"ВСТУПЛЕНИЕ  "+Mathf.CeilToInt(notes[0].time-t),17,Silver,true);
+        if(Time.time<feedbackUntil) Label(m+124,570,180,55,feedback,23,feedback=="MISS"?Rose:Lime);
+        Label(28,20,600,34,Current.artist.ToUpperInvariant()+"   /   "+Current.venue,20,Color.white);
+        Label(28,53,600,28,track,16,Silver);
+        Fill(m-116,248,232,35,Ink);
+        Label(m-115,249,230,30,"ЦЕЛЬ "+Goal.ToString("P0")+"    •    "+Mathf.CeilToInt(music.clip.length-Mathf.Max(0,Elapsed))+" с",15,Color.white,true);
     }
 
     void ConsoleUI()
