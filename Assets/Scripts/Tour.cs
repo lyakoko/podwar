@@ -415,7 +415,7 @@ public partial class Tour : MonoBehaviour
             pad.PlayOneShot(pad.clip,.64f);
         }
         kick=Mathf.MoveTowards(kick,0,Time.deltaTime*5);
-        eyes.fieldOfView=49-kick*1.35f;
+        eyes.fieldOfView=56-kick*1.35f;
         eyes.transform.position=new Vector3(.38f*Mathf.Sin(beat*.27f),1.86f+.04f*kick,club.stage-5.65f);
         eyes.transform.LookAt(new Vector3(0,1.24f,club.stage));
         float t=Elapsed-offset*.001f;

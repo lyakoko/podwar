@@ -183,13 +183,7 @@ public sealed partial class Club
                 for(int i=-10;i<11;i++) Box(steel,x-side*3,4.6f,i,.05f,1,.05f);
                 Box(steel,x-side*3,5.1f,0,.07f,.07f,20);
             }
-            for(int i=0;i<4;i++)
-            {
-                float sx=side*(width-1.6f);
-                Box(black,sx,1.5f+i*.91f,stage+.65f,1.5f,.88f,1.25f);
-                Part(steel,new Vector3(sx,1.5f+i*.91f,stage),new Vector3(.74f,.06f,.74f),cylinder,Quaternion.Euler(90,0,0));
-                Part(black,new Vector3(sx,1.5f+i*.91f,stage-.06f),new Vector3(.46f,.04f,.46f),cylinder,Quaternion.Euler(90,0,0));
-            }
+
         }
         Box(wall,0,7.7f,Gate,4,8.7f,.5f);
         Box(black,0,4.45f,Gate-.45f,6,1.7f,.5f);
@@ -210,7 +204,7 @@ public sealed partial class Club
         blue.color*=1.8f;
         backdrop=Paint(game.wallArt,"FFFFFF");
         backdrop.SetColor("_Tint",show.Accent(0));
-        backdrop.mainTexture=Resources.Load<Texture2D>("Visions");
+        backdrop.mainTexture=Resources.Load<Texture2D>(level%3==0?"Eclipse":level%3==1?"Visions":"Seraph");
         Box(backdrop,0,3.54f,stage+3.68f,11.3f,4.96f,.06f);
         var barMesh=new Mesh();
         barMesh.vertices=new[]{Vector3.zero,Vector3.right,Vector3.up,Vector3.right+Vector3.up};
@@ -220,40 +214,12 @@ public sealed partial class Club
         for(int i=-16;i<=16;i++)
         {
             var meter=Group("LED");
-            meter.localPosition=new Vector3(i*width*.043f-width*.017f,1.22f,stage+3.52f);
+            meter.localPosition=new Vector3(i*.307f-.017f,1.22f,stage+3.52f);
             meter.gameObject.AddComponent<MeshFilter>().sharedMesh=barMesh;
             meter.gameObject.AddComponent<MeshRenderer>().sharedMaterial=i%3==0?red:blue;
             meters[i+16]=meter;
         }
-        for(int i=0;i<5;i++)
-        {
-            Box(red,0,roof-.6f-i*.11f,stage+3.5f,width*1.52f,.045f,.055f);
-            Box(blue,0,.18f,-8+i*.18f,.035f,.025f,.08f);
-        }
-        Box(black,0,1.56f,stage+1.6f,3,.94f,1.2f);
-        Box(blue,0,1.91f,stage+.98f,3,.06f,.07f);
-        for(int i=-3;i<=3;i++)
-        {
-            float x=i*width/4;
-            Box(steel,x,roof-.88f,stage,.55f,.5f,.52f);
-            Box(i%2==0?red:blue,x,roof-.88f,stage-.28f,.42f,.34f,.06f);
-            Shaft(game.beam,x,roof-1,stage-.3f,i%2==0);
-        }
-        for(int side=-1;side<=1;side+=2)
-        {
-            for(int i=0;i<5;i++)
-            {
-                float x=(3.2f+.88f*i)*side;
-                Box(steel,x,1.25f,stage-.45f,.045f,.85f,.045f);
-                Box(black,x,1.67f,stage-.45f,.84f,.06f,.06f);
-                Box(steel,x,1.33f,stage-.45f,.84f,.04f,.04f);
-            }
-            for(int i=0;i<6;i++)
-            {
-                float x=side*(width-1.6f-i*.24f);
-                Box(i%2==0?blue:red,x,roof*.52f,stage+2,.065f,roof*.66f,.06f);
-            }
-        }
+        InstallRig(game.beam,roof,level);
         Lamp(0,4,-15,new Color(1,.32f,.16f),22,13);
         Lamp(-4,3,-4,new Color(.16f,.19f,1),30,14);
         Lamp(4,4,stage-3,show.Accent(0),23,17);
@@ -301,9 +267,9 @@ public sealed partial class Club
             int bin=1+Mathf.Abs(i-16)*3;
             float value=live?Mathf.Clamp01(Mathf.Sqrt(spectrum[bin])*6):.3f+.2f*Mathf.Sin(beat*2+i);
             var scale=meters[i].localScale;
-            meters[i].localScale=new Vector3(width*.009f,Mathf.Lerp(scale.y,.12f+value*.46f,Time.deltaTime*18),1);
+            meters[i].localScale=new Vector3(.045f,Mathf.Lerp(scale.y,.12f+value*.46f,Time.deltaTime*18),1);
         }
-        backdrop.color=Color.white*(.54f+energy*.92f);
+        backdrop.color=Color.white*(.7f+energy*.92f);
         stageRig.Animate(beat,hype,turn);
         crowdMaterial.SetVector("_Rhythm",new Vector4(beat,hype,energy,live?1:0));
         for(int i=0;i<shafts.Count;i++)

@@ -299,10 +299,12 @@ public partial class Tour
         if(Elapsed>=0 && judged==0 && notes[0].time-t>1)
             Label(left,409,232,50,"ВСТУПЛЕНИЕ  "+Mathf.CeilToInt(notes[0].time-t),17,Silver,true);
         if(Time.time<feedbackUntil) Label(m+124,570,180,55,feedback,23,feedback=="MISS"?Rose:Lime);
-        Label(28,20,600,34,Current.artist.ToUpperInvariant()+"   /   "+Current.venue,20,Color.white);
-        Label(28,53,600,28,track,16,Silver);
-        Fill(m-116,248,232,35,Ink);
-        Label(m-115,249,230,30,"ЦЕЛЬ "+Goal.ToString("P0")+"    •    "+Mathf.CeilToInt(music.clip.length-Mathf.Max(0,Elapsed))+" с",15,Color.white,true);
+        Fill(16,14,428,73,new Color(.009f,.009f,.014f,.83f));
+        Fill(16,14,3,73,Current.Accent(0));
+        Label(28,20,412,34,Current.artist.ToUpperInvariant()+"   /   "+Current.venue,20,Color.white);
+        Label(28,53,412,28,track,16,Color.white);
+        Fill(left,680,232,30,Ink);
+        Label(m-115,680,230,30,"ЦЕЛЬ "+Goal.ToString("P0")+"    •    "+Mathf.CeilToInt(music.clip.length-Mathf.Max(0,Elapsed))+" с",15,Color.white,true);
     }
 
     void ConsoleUI()

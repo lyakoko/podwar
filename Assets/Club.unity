@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &1070894527
+--- !u!1 &84920220
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,8 +127,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1070894529}
-  - component: {fileID: 1070894528}
+  - component: {fileID: 84920222}
+  - component: {fileID: 84920221}
   m_Layer: 0
   m_Name: Podwar
   m_TagString: Untagged
@@ -136,13 +136,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1070894528
+--- !u!114 &84920221
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1070894527}
+  m_GameObject: {fileID: 84920220}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 363aa122465344b6a2953be7a5c376c7, type: 3}
@@ -155,13 +155,13 @@ MonoBehaviour:
   footprint: {fileID: 4800000, guid: 49015e34df9aa6b45821f6f91e92cbb7, type: 3}
   sign: {fileID: 4800000, guid: 617b8ce916668654dba6a202f00d49c9, type: 3}
   wallArt: {fileID: 4800000, guid: 8d5d6063ba862e24180b8c230df30662, type: 3}
---- !u!4 &1070894529
+--- !u!4 &84920222
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1070894527}
+  m_GameObject: {fileID: 84920220}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -174,4 +174,4 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 1070894529}
+  - {fileID: 84920222}
