@@ -1,8 +1,14 @@
 param(
-    [string]$Editor = "$env:ProgramFiles\Unity\Hub\Editor\6000.0.85f2\Editor\Unity.exe",
+    [string]$Editor,
     [switch]$DesktopShortcut
 )
 $ErrorActionPreference = 'Stop'
+if (!$Editor) {
+    $Editor = "$env:ProgramFiles\Unity\Hub\Editor\6000.0.85f2\Editor\Unity.exe"
+    if (!(Test-Path -LiteralPath $Editor)) {
+        $Editor = "$env:LOCALAPPDATA\PodwarUnity\6000.0.85f2\Editor\Unity.exe"
+    }
+}
 if (!(Test-Path -LiteralPath $Editor)) {
     throw "Unity 6000.0.85f2 not found. Pass -Editor with the full path to Unity.exe."
 }
