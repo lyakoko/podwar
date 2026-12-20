@@ -3,12 +3,12 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
-using UnityEngine.Rendering.Universal;
+using UnityEngine.Rendering.HighDefinition;
 using UnityEngine.Networking;
 
 public partial class Tour : MonoBehaviour
 {
-    public Shader lit, flat, beam, audience, footprint, sign;
+    public Shader lit, flat, beam, audience, footprint, sign, wallArt;
     enum Mode { Menu, Select, Walk, Talk, Loading, Concert, Pause, Result, Options, Portrait, Venue }
     int venueView;
     int portraitView;
@@ -54,12 +54,32 @@ public partial class Tour : MonoBehaviour
         }
         pad.clip=AudioClip.Create("Pad",tap.Length,1,44100,false);
         pad.clip.SetData(tap,0);
-        eyes.GetUniversalAdditionalCameraData().renderPostProcessing=true;
+        var hd=eyes.gameObject.AddComponent<HDAdditionalCameraData>();
+        hd.clearColorMode=HDAdditionalCameraData.ClearColorMode.Color;
+        hd.backgroundColorHDR=new Color(.01f,.009f,.018f);
+        hd.antialiasing=HDAdditionalCameraData.AntialiasingMode.FastApproximateAntialiasing;
         var volume=gameObject.AddComponent<UnityEngine.Rendering.Volume>();
         volume.isGlobal=true;
+        hd.volumeLayerMask=~0;
+        volume.priority=100;
+        volume.profile.Add<VisualEnvironment>().skyType.Override(0);
+        volume.profile.Add<MotionBlur>().intensity.Override(0);
+        var indirect=volume.profile.Add<IndirectLightingController>();
+        indirect.indirectDiffuseLightingMultiplier.Override(0);
+        indirect.reflectionLightingMultiplier.Override(0);
+        var mist=volume.profile.Add<UnityEngine.Rendering.HighDefinition.Fog>();
+        mist.enabled.Override(true);
+        mist.enableVolumetricFog.Override(true);
+        mist.meanFreePath.Override(52);
+        mist.baseHeight.Override(5);
+        mist.maximumHeight.Override(17);
+        mist.depthExtent.Override(48);
+        var exposure=volume.profile.Add<Exposure>();
+        exposure.mode.Override(ExposureMode.Fixed);
+        exposure.fixedExposure.Override(0);
         var bloom=volume.profile.Add<Bloom>();
         bloom.threshold.Override(.68f);
-        bloom.intensity.Override(.52f);
+        bloom.intensity.Override(.18f);
         bloom.scatter.Override(.74f);
         volume.profile.Add<Vignette>().intensity.Override(.34f);
         eyes.nearClipPlane=.04f;
@@ -176,9 +196,18 @@ public partial class Tour : MonoBehaviour
         SetMode(Mode.Menu);
     }
 
-    void Enter(int index,bool practice,bool instant)
+    int guest=-1, pending=-1;
+    string notice="";
+    void Enter(int index,bool practice,bool instant,bool guestChosen=false)
     {
         EndAudio();
+        if(!practice && Show.All[index].Selected==null && !instant && !guestChosen){
+            pending=index;
+            notice="Для "+Show.All[index].artist+" нет файла. Выбери гостевой трек для этого концерта.";
+            SetMode(Mode.Select);
+            return;
+        }
+        if(!guestChosen && !instant) guest=-1;
         ChangeVenue(index);
         free=practice;
         usedCheat=autoPlay || god;
@@ -201,15 +230,18 @@ public partial class Tour : MonoBehaviour
     {
         SetMode(Mode.Loading);
         yield return null;
-        string path=Current.Selected;
+        Show source=Current;
+        if(source.Selected==null && guest>=0) source=Show.All[guest];
+        string path=source.Selected;
         AudioClip clip=null;
         if(path!=null)
         {
             var ext=Path.GetExtension(path).ToLowerInvariant();
             var type=ext==".mp3"?AudioType.MPEG:ext==".ogg"?AudioType.OGGVORBIS:AudioType.WAV;
-            using(var request=UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri,type))
+            using(var request=UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri.Replace("+","%2B"),type))
             {
                 yield return request.SendWebRequest();
+                if(request.result!=UnityWebRequest.Result.Success) Debug.LogWarning("Track load: "+request.error);
                 if(request.result==UnityWebRequest.Result.Success)
                 {
                     clip=DownloadHandlerAudioClip.GetContent(request);
@@ -221,15 +253,15 @@ public partial class Tour : MonoBehaviour
                 }
             }
         }
+        Debug.Log("Track status "+(path!=null)+" decoded="+(clip!=null));
         if(!clip)
         {
-            clip=Beatmap.Instrumental(level);
-            notes=Beatmap.Create(clip,level,true);
-            track=(path==null?"Тренировочный бит":"Ошибка файла • тренировка")+"  /  "+Current.bpm+" BPM";
+            notice=path==null?"Нет записи. Выбери трек из списка.":"Не удалось разобрать трек. Выбери другую запись.";
+            SetMode(Mode.Select);
+            yield break;
         }
-        else track=Current.DisplayTitle;
-        Debug.Log("Concert "+(level+1)+" | "+(clip.name.StartsWith("ПОДШАР")?"training":"local")+" | "+notes.Count+" notes | "+clip.length+" s");
-        if(path!=null && !clip.name.StartsWith("ПОДШАР")) track=Current.DisplayTitle+"  /  "+(60/Beatmap.Period).ToString("0.#")+" BPM";
+        track=(source==Current?"":source.artist+" — ")+source.DisplayTitle+"  /  "+(60/Beatmap.Period).ToString("0.#")+" BPM";
+        Debug.Log("Concert "+(level+1)+" | "+notes.Count+" notes | "+clip.length+" s");
         Debug.Log("First onset "+notes[0].time);
         music.clip=clip;
         combo=hits=bestCombo=judged=0;

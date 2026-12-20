@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
 using UnityEngine.Rendering;
 
 public sealed partial class Club
@@ -32,6 +33,7 @@ public sealed partial class Club
     {
         ColorUtility.TryParseHtmlString("#"+hex,out Color color);
         var mat=new Material(shader){color=color};
+        if(shader==lit) mat.SetFloat("_Smoothness",.36f);
         owned.Add(mat);
         return mat;
     }
@@ -116,6 +118,8 @@ public sealed partial class Club
         tr.position=new Vector3(x,y,z);
         var light=tr.gameObject.AddComponent<Light>();
         light.type=LightType.Point;
+        tr.gameObject.AddComponent<HDAdditionalLightData>();
+        light.lightUnit=LightUnit.Candela;
         light.color=color;
         light.intensity=power;
         light.range=range;
@@ -140,8 +144,9 @@ public sealed partial class Club
         wall=Paint(lit,"423637");
         Masonry(wall);
         var concrete=Paint(lit,"292832");
-        red=Paint(flat,"FF2414");
-        blue=Paint(flat,"DCE6FC");
+        theme=show;
+        red=Paint(flat,show.Hue(0));
+        blue=Paint(flat,show.Hue(1));
         sign=Paint(flat,"E9FF7B");
         var window=Paint(flat,"B78355");
         var floor=Paint(lit,"383744");
@@ -203,7 +208,8 @@ public sealed partial class Club
         Box(black,0,roof*.53f,stage+4,width*1.6f,roof*.85f,.2f);
         red.color*=2.6f;
         blue.color*=1.8f;
-        backdrop=Paint(flat,"FFFFFF");
+        backdrop=Paint(game.wallArt,"FFFFFF");
+        backdrop.SetColor("_Tint",show.Accent(0));
         backdrop.mainTexture=Resources.Load<Texture2D>("Visions");
         Box(backdrop,0,3.54f,stage+3.68f,11.3f,4.96f,.06f);
         var barMesh=new Mesh();
@@ -250,16 +256,24 @@ public sealed partial class Club
         }
         Lamp(0,4,-15,new Color(1,.32f,.16f),22,13);
         Lamp(-4,3,-4,new Color(.16f,.19f,1),30,14);
-        Lamp(4,4,stage-3,new Color(1,.16f,.04f),23,17);
-        pulse=Lamp(-3,4,stage-2,new Color(.03f,.52f,1),55,18);
+        Lamp(4,4,stage-3,show.Accent(0),23,17);
+        pulse=Lamp(-3,4,stage-2,show.Accent(1),55,18);
         Lamp(0,3.8f,stage-1.6f,new Color(1,.79f,.64f),11,4);
+        for(int side=-1;side<=1;side+=2)
+        {
+            Lamp(side*4.4f,3.8f,stage+1,show.Accent(side>0?0:1),48,8);
+            Lamp(side*5.5f,4,stage-7,show.Accent(side>0?1:0),26,9);
+        }
         Merge(root);
         stageRig=new StageRig(root,stage,level==11);
         crowdMaterial=new Material(game.audience){enableInstancing=true};
+        crowdMaterial.SetColor("_Warm",show.Accent(0));
+        crowdMaterial.SetColor("_Cold",show.Accent(1));
         owned.Add(crowdMaterial);
         Crowd(level,game.footprint);
     }
 
+    readonly Show theme;
     Material backdrop;
     void Shaft(Shader shader,float x,float y,float z,bool warm)
     {
@@ -272,7 +286,7 @@ public sealed partial class Club
         mesh.triangles=new[]{0,2,1,1,2,3};
         owned.Add(mesh);
         tr.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
-        tr.gameObject.AddComponent<MeshRenderer>().sharedMaterial=Paint(shader,warm?"FF230F":"DBE6FF");
+        tr.gameObject.AddComponent<MeshRenderer>().sharedMaterial=Paint(shader,theme.Hue(warm?0:1));
         shafts.Add(tr);
     }
 

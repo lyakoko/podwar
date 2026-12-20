@@ -23,15 +23,13 @@ public partial class Tour
             case 0:
                 savedProgress=PlayerPrefs.GetInt("career");
                 AudioListener.volume=0;
-                Enter(0,false,false);
+                Enter(System.Array.FindIndex(Show.All,s=>s.Selected!=null),false,false);
                 ok=mode==Mode.Walk && !free && !accepted;
                 break;
             case 1:
                 MainMenu();
                 autoPlay=true;
-                var last=Show.All[Show.All.Length-1];
-                if(!System.Array.Exists(System.Environment.GetCommandLineArgs(),a=>a=="-localCheck")) last.selection=last.tracks.Count;
-                Enter(Show.All.Length-1,true,true);
+                Enter(System.Array.FindLastIndex(Show.All,s=>s.Selected!=null),true,true);
                 ok=free && usedCheat;
                 break;
             case 2:

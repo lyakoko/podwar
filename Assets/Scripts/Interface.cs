@@ -83,7 +83,8 @@ public partial class Tour
             Label(75,285,510,30,"Смещение нот   "+offset+" мс",20,Color.white);
             offset=Mathf.RoundToInt(GUI.HorizontalSlider(new Rect(75,330,530,24),offset,-250,250));
             if(Button(75,375,535,"Искать треки в Загрузках   /   "+(local?"ДА":"НЕТ"))) local=!local;
-            Label(75,432,560,40,"Свои файлы   /   Music/01.mp3 … Music/12.mp3",17,Silver);
+            Label(75,432,560,40,"Треки по артистам   /   Music/01 … Music/12",17,Silver);
+            if(Button(310,500,295,"Обновить треки")){RefreshTracks(); notice="";SetMode(Mode.Select);}
             if(Button(75,500,220,"Сохранить",true))
             {
                 binding=-1;
@@ -99,8 +100,8 @@ public partial class Tour
         else if(mode==Mode.Select)
         {
             Fill(middle-570,48,1140,622,Ink);
-            Label(middle-530,75,900,60,"СВОБОДНАЯ ИГРА",46,Lime);
-            Label(middle-530,136,1040,32,"Нажми на имя для старта. Кнопка справа переключает записи и тренировочный бит.",17,Color.white);
+            Label(middle-530,75,900,60,pending>=0?"ГОСТЕВОЙ ТРЕК":"СВОБОДНАЯ ИГРА",46,Lime);
+            Label(middle-530,136,1040,32,notice==""?"Выбери артиста. Справа переключаются записи.":notice,17,Color.white);
             for(int i=0;i<Show.All.Length;i++)
             {
                 var s=Show.All[i];
@@ -109,18 +110,25 @@ public partial class Tour
                 Rect row=new Rect(x,y,428,54);
                 bool hover=row.Contains(Event.current.mousePosition);
                 Fill(x,y,428,54,hover?Lime:Smoke);
-                Fill(x,y,3,54,s.Selected==null?Color.gray:Color.red);
+                Fill(x,y,3,54,s.Accent(0));
                 Label(x+14,y+1,407,28,(i+1).ToString("00")+"    "+s.artist,18,hover?Color.black:Color.white);
                 Label(x+14,y+26,405,24,s.DisplayTitle+"    /    "+s.venue,14,hover?Color.black:s.Selected==null?Silver:Lime);
-                if(s.tracks.Count>0 && Button(x+434,y,86,(s.selection+1)+"/"+(s.tracks.Count+1)+" ›"))
-                    s.selection=(s.selection+1)%(s.tracks.Count+1);
+                if(s.tracks.Count>1 && Button(x+434,y,86,(s.selection+1)+"/"+s.tracks.Count+" ›"))
+                    s.selection=(s.selection+1)%s.tracks.Count;
                 if(GUI.Button(row,GUIContent.none,GUIStyle.none))
                 {
-                    Enter(i,true,true);
+                    if(s.Selected==null){notice="Добавь запись в Music/"+(i+1).ToString("00")+" и обнови список в настройках.";break;}
+                    notice="";
+                    if(pending>=0){
+                        guest=i;
+                        int target=pending;
+                        pending=-1;
+                        Enter(target,false,false,true);
+                    } else Enter(i,true,true);
                     break;
                 }
             }
-            if(Button(middle-530,590,210,"Назад")) MainMenu();
+            if(Button(middle-530,590,210,"Назад")){ pending=guest=-1;notice="";MainMenu(); }
             if(mode==Mode.Select && Button(middle-300,590,192,"Посмотреть зал"))
             {
                 ChangeVenue(0);
@@ -259,7 +267,7 @@ public partial class Tour
         float left=m-116;
         Fill(left,283,232,396,new Color(.012f,.01f,.009f,.84f));
         Fill(left,283,232,3,Smoke);
-        Fill(left,283,232*Mathf.Clamp01(Elapsed/music.clip.length),3,Color.white);
+        Fill(left,283,232*Mathf.Clamp01(Elapsed/music.clip.length),3,Current.Accent(0));
         Label(left,289,232,34,Elapsed<0?"СТАРТ   "+Mathf.CeilToInt(-Elapsed):"×"+combo+"     "+(points/Mathf.Max(1,judged)).ToString("P0")+(autoPlay?"   AUTO":""),19,Color.white,true);
         Fill(left,323,232,1,Smoke);
         for(int i=0;i<4;i++)

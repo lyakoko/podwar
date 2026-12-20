@@ -3,7 +3,7 @@ Shader "Podwar/Sign"
     Properties { _MainTex("Font",2D)="white"{} }
     SubShader
     {
-        Tags { "Queue"="Transparent" "RenderType"="Transparent" "RenderPipeline"="UniversalPipeline" }
+        Tags { "Queue"="Transparent" "RenderType"="Transparent" "RenderPipeline"="HDRenderPipeline" }
         Pass
         {
             Blend SrcAlpha OneMinusSrcAlpha
@@ -12,7 +12,10 @@ Shader "Podwar/Sign"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #pragma target 4.5
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
+            #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/SpaceTransforms.hlsl"
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
             struct Varyings { float4 position:SV_POSITION; float2 uv:TEXCOORD0; };

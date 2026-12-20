@@ -3,7 +3,7 @@ Shader "Podwar/Audience"
     Properties { _Rhythm ("Concert",Vector)=(0,0,0,0) }
     SubShader
     {
-        Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" }
+        Tags { "RenderType"="Opaque" "RenderPipeline"="HDRenderPipeline" }
         Pass
         {
             Cull Off
@@ -11,8 +11,11 @@ Shader "Podwar/Audience"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_instancing
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            float4 _Rhythm;
+            #pragma target 4.5
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
+            #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/SpaceTransforms.hlsl"
+            float4 _Rhythm, _Warm, _Cold;
             struct Attributes
             {
                 float4 vertex : POSITION;
@@ -30,7 +33,7 @@ Shader "Podwar/Audience"
             Varyings vert(Attributes input)
             {
                 UNITY_SETUP_INSTANCE_ID(input);
-                float3 origin=TransformObjectToWorld(float3(0,0,0));
+                float3 origin=GetAbsolutePositionWS(TransformObjectToWorld(float3(0,0,0)));
                 float seed=frac(dot(origin.xz,float2(8.745,5.343)));
                 float activity=.18+.35*seed+_Rhythm.y*.6+_Rhythm.w*.28;
                 float phase=6.283185*(_Rhythm.x+seed*.32);
@@ -50,14 +53,14 @@ Shader "Podwar/Audience"
             half4 frag(Varyings i):SV_Target
             {
                 float3 n=normalize(i.normal);
-                float3 view=normalize(_WorldSpaceCameraPos-i.world);
+                float3 view=normalize(GetCameraRelativePositionWS(_WorldSpaceCameraPos)-i.world);
                 float edge=pow(1-saturate(abs(dot(n,view))),3);
                 float intensity=.68+.45*_Rhythm.z;
                 float cold=saturate(dot(n,normalize(float3(-.72,.5,.5))));
                 float warm=saturate(dot(n,normalize(float3(.82,.34,.51))));
-                float3 key=float3(.07,.58,1)*cold+float3(1,.12,.038)*warm;
-                float3 illumination=.026+.045*saturate(n.y)+key*intensity*.36;
-                float3 color=i.color.rgb*illumination+edge*key*(.21+.53*_Rhythm.z)+key*.003;
+                float3 key=_Cold.rgb*cold+_Warm.rgb*warm;
+                float3 illumination=.067+.088*saturate(n.y)+key*intensity*.36;
+                float3 color=i.color.rgb*illumination+edge*key*(.21+.53*_Rhythm.z)+key*.009;
                 if(i.color.a<.5) color=i.color.rgb*1.8;
                 return half4(color,1);
             }

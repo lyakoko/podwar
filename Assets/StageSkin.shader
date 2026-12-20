@@ -3,14 +3,17 @@ Shader "Podwar/StageSkin"
     Properties { _Stage ("Stage intensity", Range(0,1)) = 0 }
     SubShader
     {
-        Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" }
+        Tags { "RenderType"="Opaque" "RenderPipeline"="HDRenderPipeline" }
         Pass
         {
             Cull Off
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #pragma target 4.5
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
+            #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/SpaceTransforms.hlsl"
             float _Stage;
             struct Varyings
             {
@@ -31,7 +34,7 @@ Shader "Podwar/StageSkin"
             half4 frag(Varyings i):SV_Target
             {
                 float3 n=normalize(i.normal);
-                float3 view=normalize(_WorldSpaceCameraPos-i.world);
+                float3 view=normalize(GetCameraRelativePositionWS(_WorldSpaceCameraPos)-i.world);
                 float3 key=normalize(float3(-.6,.68,-.88));
                 float3 fill=normalize(float3(.84,.24,-.5));
                 float3 rim=normalize(float3(.7,.75,.9));

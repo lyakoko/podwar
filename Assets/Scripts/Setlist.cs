@@ -31,6 +31,15 @@ public class Show
         new Show("madk1d", "МТС Live Холл", "так похуй", 146, "рехаб")
     };
 
+    static readonly string[] palettes={
+        "D9EEFF 516CA4","E2A033 7429AA","95FF37 06776B","FF9226 E31667",
+        "B56CFF 4845FD","FFDB70 CB3216","18F8DE 2142FF","FF55AC 8F1D49",
+        "FF5C11 FFE3AE","6AA6FF DFFF48","9359FF 32B9FA","FF2414 DCE6FC"};
+    public string Hue(int slot)=>palettes[Array.IndexOf(All,this)].Split(' ')[slot];
+    public UnityEngine.Color Accent(int slot){
+        UnityEngine.ColorUtility.TryParseHtmlString("#"+Hue(slot),out var color);
+        return color;
+    }
     public readonly List<string> tracks=new List<string>();
     public int selection;
     public string Selected => selection<tracks.Count ? tracks[selection] : null;
@@ -38,7 +47,7 @@ public class Show
     {
         get
         {
-            if(Selected==null) return "Тренировка";
+            if(Selected==null) return title+"  •  нет файла";
             string stem=Path.GetFileNameWithoutExtension(Selected);
             int cut=stem.IndexOf(" - ",StringComparison.Ordinal);
             return cut<0?stem:stem.Substring(cut+3);
@@ -59,6 +68,9 @@ public class Show
                 string path=All[i].FindTrack(i,local);
                 if(path!=null) All[i].tracks.Add(path);
             }
+            var music=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Music");
+            if(Directory.Exists(music)) Scan(music,true);
+            if(local) Scan(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads"),false);
             if(!File.Exists(playlist)) return;
             foreach(string line in File.ReadLines(playlist))
             {
@@ -69,9 +81,33 @@ public class Show
                 var tracks=All[id-1].tracks;
                 if(!tracks.Contains(path,StringComparer.OrdinalIgnoreCase)) tracks.Add(path);
             }
+            foreach(var path in All.SelectMany(s=>s.tracks).Distinct().ToArray())
+            {
+                string credit=Path.GetFileNameWithoutExtension(path);
+                foreach(var other in All)
+                    if(credit.IndexOf(other.artist,StringComparison.OrdinalIgnoreCase)>=0 && !other.tracks.Contains(path,StringComparer.OrdinalIgnoreCase)) other.tracks.Add(path);
+            }
         }
         catch(IOException ex){UnityEngine.Debug.LogWarning(ex.Message);}
         catch(UnauthorizedAccessException ex){UnityEngine.Debug.LogWarning(ex.Message);}
+    }
+
+    static void Scan(string folder,bool nested)
+    {
+        if(!Directory.Exists(folder)) return;
+        foreach(string path in Directory.EnumerateFiles(folder,"*",nested?SearchOption.AllDirectories:SearchOption.TopDirectoryOnly))
+        {
+            if(!new[]{".mp3",".ogg",".wav"}.Contains(Path.GetExtension(path),StringComparer.OrdinalIgnoreCase)) continue;
+            string stem=Path.GetFileNameWithoutExtension(path).Replace('_',' ').ToLowerInvariant().Replace('ё','е');
+            for(int i=0;i<All.Length;i++)
+            {
+                var s=All[i];
+                string id=(i+1).ToString("00");
+                bool match=nested && (Path.GetFileName(Path.GetDirectoryName(path))==id || stem.StartsWith(id+" "));
+                if(!match && !stem.Contains(s.artist.ToLowerInvariant().Replace('ё','е'))) continue;
+                if(!s.tracks.Contains(path,StringComparer.OrdinalIgnoreCase)) s.tracks.Add(path);
+            }
+        }
     }
 
     string FindTrack(int index, bool local)

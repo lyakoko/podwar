@@ -10,7 +10,10 @@ Shader "Podwar/LightShaft"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #pragma target 4.5
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
+            #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/SpaceTransforms.hlsl"
             float4 _Color;
             struct Varyings { float4 position : SV_POSITION; float2 uv : TEXCOORD0; };
             Varyings vert(float4 vertex:POSITION, float2 uv:TEXCOORD0)

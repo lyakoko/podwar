@@ -12,7 +12,7 @@ if (!$Editor) {
 if (!(Test-Path -LiteralPath $Editor)) {
     throw "Unity 6000.0.85f2 not found. Pass -Editor with the full path to Unity.exe."
 }
-$folder = if ($env:PODWAR_LIVE -eq '1') {'BuildLive'} else {'Build'}
+$folder = if ($env:PODWAR_LIVE -eq '1') {'BuildHDR'} else {'Build'}
 $build = Join-Path $PSScriptRoot $folder
 $log = Join-Path $PSScriptRoot 'Logs\build.log'
 New-Item -ItemType Directory -Force (Split-Path $log),"$build\Music" | Out-Null
